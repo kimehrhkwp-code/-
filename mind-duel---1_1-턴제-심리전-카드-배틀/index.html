@@ -1,0 +1,3444 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mind Duel - 1:1 턴제 심리전 카드 배틀</title>
+  <meta name="description" content="HTML5 단일 파일 기반의 1:1 턴제 심리전 카드 배틀 게임입니다." />
+  <meta property="og:title" content="Mind Duel - 1:1 턴제 심리전 카드 배틀" />
+  <meta property="og:description" content="HTML5 단일 파일 기반의 1:1 턴제 심리전 카드 배틀 게임입니다." />
+  <meta property="og:type" content="website" />
+
+  <!-- Google Fonts CDN (외부 라이브러리 CDN 허용 규칙 준수) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 기본 리셋 (Dark Mode Card Battle Theme)
+       ========================================================================== */
+    :root {
+      /* 60% 배경 캔버스 */
+      --bg-canvas: #0b0f17;
+      --bg-arena-glow: radial-gradient(circle at 50% 42%, #161f30 0%, #0b0f17 72%);
+
+      /* 30% 구조적 카드/패널 표면 */
+      --surface-panel: #131a26;
+      --surface-card: #182130;
+      --surface-card-hover: #202b3e;
+      --surface-inset: #0e141e;
+      --border-hairline: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+
+      /* 텍스트 위계 (Dark Mode 가독성 보정) */
+      --text-primary: #eef2f7;
+      --text-secondary: #9aa7bc;
+      --text-muted: #6c7a91;
+
+      /* 10% 포인트 및 시맨틱 컬러 (항상 아이콘/텍스트와 함께 사용) */
+      --accent-gold: #d6a84f;
+      --accent-gold-dim: rgba(214, 168, 79, 0.14);
+      --accent-crimson: #df5757;
+      --accent-crimson-dim: rgba(223, 87, 87, 0.14);
+      --accent-emerald: #38b882;
+      --accent-emerald-dim: rgba(56, 184, 130, 0.14);
+      --accent-sky: #5c8ef2;
+      --accent-sky-dim: rgba(92, 142, 242, 0.14);
+      --accent-violet: #9c7af2;
+      --accent-violet-dim: rgba(156, 122, 242, 0.14);
+
+      /* 타이포그래피 & 간격 */
+      --font-display: "Outfit", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      --font-body: "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background-color: var(--bg-canvas);
+      background-image: var(--bg-arena-glow);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.55;
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       2. 전체 게임 레이아웃 (상단 적 HUD / 중앙 배틀 & 로그 / 하단 플레이어 HUD & 패)
+       ========================================================================== */
+    .app-shell {
+      min-height: 100dvh;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px 20px 20px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 14px;
+    }
+
+    /* 상단 유틸리티 바 */
+    .top-utility-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 2px 2px 6px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .top-utility-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .turn-readout {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-utility {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+
+    .btn-utility:hover {
+      background-color: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    /* ==========================================================================
+       3. 상태창 (적 AI & 플레이어 공통 HUD 패널)
+       ========================================================================== */
+    .hud-panel {
+      position: relative;
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: minmax(170px, 1fr) minmax(180px, 1.3fr) auto;
+      align-items: center;
+      gap: 16px;
+      transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+    }
+
+    /* '변화' 버프 활성화 시 상태창 보라색 테두리 발광 효과 */
+    .hud-panel.is-shift-active {
+      border-color: rgba(156, 122, 242, 0.85);
+      box-shadow:
+        0 0 0 1px rgba(156, 122, 242, 0.35),
+        0 0 22px rgba(156, 122, 242, 0.24);
+    }
+
+    .hud-panel.is-shift-active::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      border: 1px solid rgba(186, 160, 255, 0.75);
+      box-shadow: 0 0 18px rgba(156, 122, 242, 0.45);
+      pointer-events: none;
+      animation: shiftBorderPulse 1.8s ease-in-out infinite;
+    }
+
+    /* 유예된 데미지 대기 중 상태 강조 */
+    .hud-panel.is-pending-active:not(.is-shift-active) {
+      border-color: rgba(214, 168, 79, 0.75);
+      box-shadow: 0 0 18px rgba(214, 168, 79, 0.18);
+    }
+
+    @keyframes shiftBorderPulse {
+      0%, 100% {
+        opacity: 0.35;
+      }
+      50% {
+        opacity: 0.95;
+      }
+    }
+
+    .fighter-identity {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .fighter-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fighter-role {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .fighter-name {
+      font-family: var(--font-display);
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* HP 게이지 영역 */
+    .hp-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hp-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hp-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .hp-numbers {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .hp-track {
+      width: 100%;
+      height: 10px;
+      background-color: var(--surface-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transition: transform 220ms var(--ease-out), background-color 220ms var(--ease-out);
+    }
+
+    .hp-fill.enemy {
+      background-color: var(--accent-crimson);
+    }
+
+    .hp-fill.player {
+      background-color: var(--accent-emerald);
+    }
+
+    /* '변화' 버프 & '유예된 데미지' 상태 블록 묶음 */
+    .hud-status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .buff-status,
+    .pending-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-inset);
+      border: 1px solid var(--border-hairline);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .buff-status svg,
+    .pending-status svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.45;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .buff-status.is-active {
+      background-color: var(--accent-violet-dim);
+      border-color: rgba(156, 122, 242, 0.45);
+      color: #d7c8ff;
+    }
+
+    .buff-status.is-active svg {
+      opacity: 1;
+      color: var(--accent-violet);
+    }
+
+    .pending-status.is-pending {
+      background-color: rgba(214, 168, 79, 0.16);
+      border-color: rgba(214, 168, 79, 0.55);
+      color: #f4d38a;
+    }
+
+    .pending-status.is-pending svg {
+      opacity: 1;
+      color: var(--accent-gold);
+    }
+
+    /* ==========================================================================
+       4. 중앙 배틀 영역 (양측 선택 카드 대치 + 스크롤 가능한 전투 로그)
+       ========================================================================== */
+    .battle-stage {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 16px;
+      min-height: 290px;
+    }
+
+    /* 양측 행동 카드 대치 영역 */
+    .duel-arena {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .duel-arena.is-arena-shake {
+      animation: arenaImpactShake 420ms var(--ease-out);
+    }
+
+    .panel-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .panel-subtitle {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .duel-cards-row {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .duel-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slot-owner {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .reveal-card {
+      width: 100%;
+      max-width: 168px;
+      aspect-ratio: 3 / 4;
+      background-color: var(--surface-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out), background-color 200ms var(--ease-out);
+    }
+
+    .reveal-card.is-revealed {
+      background-color: var(--surface-card);
+      border-color: var(--border-strong);
+      animation: cardPop 220ms var(--ease-out);
+    }
+
+    .reveal-card.is-thinking {
+      border-color: rgba(214, 168, 79, 0.35);
+    }
+
+    .reveal-card.is-shifted {
+      border-color: rgba(156, 122, 242, 0.65);
+      box-shadow: inset 0 0 0 1px rgba(156, 122, 242, 0.25);
+    }
+
+    .reveal-card-shift-note {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--accent-violet);
+    }
+
+    .reveal-card-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-md);
+      background-color: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+    }
+
+    .reveal-card.is-revealed .reveal-card-icon {
+      color: var(--card-accent, var(--text-primary));
+      background-color: var(--card-accent-dim, rgba(255, 255, 255, 0.06));
+    }
+
+    .reveal-card-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .reveal-card-name {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .reveal-card-desc {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .duel-vs-divider {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 0 4px;
+    }
+
+    .vs-mark {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .vs-state {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    @keyframes cardPop {
+      0% {
+        opacity: 0.45;
+        transform: translateY(6px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes hudHitShake {
+      0% { transform: translateX(0); }
+      18% { transform: translateX(-7px); }
+      36% { transform: translateX(6px); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(4px); }
+      90% { transform: translateX(-2px); }
+      100% { transform: translateX(0); }
+    }
+
+    @keyframes hudRedFlash {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+
+    .hud-panel.is-damaged {
+      animation: hudHitShake 360ms var(--ease-out);
+      border-color: rgba(223, 87, 87, 0.9);
+      box-shadow:
+        0 0 0 1px rgba(223, 87, 87, 0.45),
+        0 0 22px rgba(223, 87, 87, 0.3);
+    }
+
+    .hud-panel.is-damaged::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-color: rgba(223, 87, 87, 0.16);
+      pointer-events: none;
+      animation: hudRedFlash 360ms var(--ease-out) forwards;
+    }
+
+    /* ==========================================================================
+       4-B. 중앙 전투 시각 이펙트(VFX) 레이어 & 키프레임 애니메이션
+       ========================================================================== */
+    .duel-vfx-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .vfx-node {
+      position: absolute;
+      left: var(--x, 50%);
+      top: var(--y, 50%);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* 카드 연동 모션 (회피 잔상 / 참격 피격 / 폭발 피격) */
+    .reveal-card {
+      position: relative;
+    }
+
+    .reveal-card.is-evade-left {
+      animation: cardEvadeLeft 820ms var(--ease-out);
+    }
+
+    .reveal-card.is-evade-right {
+      animation: cardEvadeRight 820ms var(--ease-out);
+    }
+
+    .reveal-card.is-slash-hit {
+      animation: cardSlashHit 620ms var(--ease-out);
+    }
+
+    .reveal-card.is-explosion-hit {
+      animation: cardExplosionHit 780ms var(--ease-out);
+    }
+
+    .reveal-card.is-shift-aura-card {
+      box-shadow: 0 0 24px rgba(156, 122, 242, 0.52);
+    }
+
+    @keyframes arenaImpactShake {
+      0% { transform: translate(0, 0); }
+      16% { transform: translate(-5px, 3px); }
+      32% { transform: translate(5px, -3px); }
+      48% { transform: translate(-4px, -2px); }
+      68% { transform: translate(3px, 2px); }
+      84% { transform: translate(-2px, 1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    @keyframes cardEvadeLeft {
+      0% { transform: translateX(0) skewX(0deg); filter: brightness(1); }
+      18% { transform: translateX(-28px) skewX(-7deg); opacity: 0.72; filter: drop-shadow(18px 0 0 rgba(214, 168, 79, 0.35)); }
+      48% { transform: translateX(-22px) skewX(-4deg); opacity: 0.88; filter: drop-shadow(12px 0 0 rgba(214, 168, 79, 0.25)); }
+      100% { transform: translateX(0) skewX(0deg); opacity: 1; filter: none; }
+    }
+
+    @keyframes cardEvadeRight {
+      0% { transform: translateX(0) skewX(0deg); filter: brightness(1); }
+      18% { transform: translateX(28px) skewX(7deg); opacity: 0.72; filter: drop-shadow(-18px 0 0 rgba(214, 168, 79, 0.35)); }
+      48% { transform: translateX(22px) skewX(4deg); opacity: 0.88; filter: drop-shadow(-12px 0 0 rgba(214, 168, 79, 0.25)); }
+      100% { transform: translateX(0) skewX(0deg); opacity: 1; filter: none; }
+    }
+
+    @keyframes cardSlashHit {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-8px) rotate(-2deg); border-color: rgba(223, 87, 87, 0.9); }
+      48% { transform: translateX(7px) rotate(1.5deg); }
+      72% { transform: translateX(-4px); }
+      100% { transform: translateX(0); }
+    }
+
+    @keyframes cardExplosionHit {
+      0% { transform: scale(1); }
+      22% { transform: scale(0.93) translateY(4px); border-color: rgba(242, 85, 85, 0.95); }
+      46% { transform: scale(1.04) translateY(-3px); }
+      70% { transform: scale(0.98); }
+      100% { transform: scale(1); }
+    }
+
+    /* 잔상 고스트 카드 */
+    .vfx-afterimage {
+      width: 112px;
+      height: 146px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(214, 168, 79, 0.55);
+      background: linear-gradient(135deg, rgba(214, 168, 79, 0.16), rgba(214, 168, 79, 0.03));
+      opacity: 0;
+      animation: afterimageTrail 760ms var(--ease-out) forwards;
+    }
+
+    @keyframes afterimageTrail {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+      20% { opacity: 0.75; transform: translate(calc(-50% + var(--ghost-dx, 14px)), -50%) scale(0.98); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--ghost-dx2, 26px)), -50%) scale(1.03); }
+    }
+
+    /* 검격 돌진 / 교차 / 방패 튕김 */
+    .vfx-sword {
+      width: 66px;
+      height: 66px;
+      color: #f6c96b;
+      filter: drop-shadow(0 0 12px rgba(223, 87, 87, 0.7));
+      opacity: 0;
+    }
+
+    .vfx-sword.is-clash-left {
+      animation: swordClashLeft 840ms var(--ease-out) forwards;
+    }
+
+    .vfx-sword.is-clash-right {
+      animation: swordClashRight 840ms var(--ease-out) forwards;
+    }
+
+    .vfx-sword.is-blocked-left {
+      animation: swordBlockedFromLeft 880ms var(--ease-out) forwards;
+    }
+
+    .vfx-sword.is-blocked-right {
+      animation: swordBlockedFromRight 880ms var(--ease-out) forwards;
+    }
+
+    .vfx-sword.is-whiff-left {
+      animation: swordWhiffLeft 780ms var(--ease-out) forwards;
+    }
+
+    .vfx-sword.is-whiff-right {
+      animation: swordWhiffRight 780ms var(--ease-out) forwards;
+    }
+
+    @keyframes swordClashLeft {
+      0% { opacity: 0; transform: translate(calc(-50% - 120px), calc(-50% + 22px)) rotate(-35deg) scale(0.75); }
+      28% { opacity: 1; transform: translate(calc(-50% - 8px), -50%) rotate(22deg) scale(1.15); }
+      46% { opacity: 1; transform: translate(calc(-50% - 18px), calc(-50% - 4px)) rotate(10deg) scale(1.06); }
+      100% { opacity: 0; transform: translate(calc(-50% - 42px), calc(-50% + 14px)) rotate(-18deg) scale(0.86); }
+    }
+
+    @keyframes swordClashRight {
+      0% { opacity: 0; transform: translate(calc(-50% + 120px), calc(-50% + 22px)) scaleX(-1) rotate(-35deg) scale(0.75); }
+      28% { opacity: 1; transform: translate(calc(-50% + 8px), -50%) scaleX(-1) rotate(22deg) scale(1.15); }
+      46% { opacity: 1; transform: translate(calc(-50% + 18px), calc(-50% - 4px)) scaleX(-1) rotate(10deg) scale(1.06); }
+      100% { opacity: 0; transform: translate(calc(-50% + 42px), calc(-50% + 14px)) scaleX(-1) rotate(-18deg) scale(0.86); }
+    }
+
+    @keyframes swordBlockedFromLeft {
+      0% { opacity: 0; transform: translate(calc(-50% - 150px), calc(-50% + 12px)) rotate(-18deg) scale(0.85); }
+      30% { opacity: 1; transform: translate(calc(-50% - 16px), -50%) rotate(28deg) scale(1.12); }
+      52% { opacity: 0.95; transform: translate(calc(-50% - 62px), calc(-50% - 26px)) rotate(-65deg) scale(0.95); }
+      100% { opacity: 0; transform: translate(calc(-50% - 108px), calc(-50% + 10px)) rotate(-125deg) scale(0.72); }
+    }
+
+    @keyframes swordBlockedFromRight {
+      0% { opacity: 0; transform: translate(calc(-50% + 150px), calc(-50% + 12px)) scaleX(-1) rotate(-18deg) scale(0.85); }
+      30% { opacity: 1; transform: translate(calc(-50% + 16px), -50%) scaleX(-1) rotate(28deg) scale(1.12); }
+      52% { opacity: 0.95; transform: translate(calc(-50% + 62px), calc(-50% - 26px)) scaleX(-1) rotate(-65deg) scale(0.95); }
+      100% { opacity: 0; transform: translate(calc(-50% + 108px), calc(-50% + 10px)) scaleX(-1) rotate(-125deg) scale(0.72); }
+    }
+
+    @keyframes swordWhiffLeft {
+      0% { opacity: 0; transform: translate(calc(-50% - 140px), -50%) rotate(15deg) scale(0.85); }
+      36% { opacity: 1; transform: translate(calc(-50% + 14px), -50%) rotate(45deg) scale(1.08); }
+      100% { opacity: 0; transform: translate(calc(-50% + 76px), calc(-50% + 12px)) rotate(65deg) scale(0.78); }
+    }
+
+    @keyframes swordWhiffRight {
+      0% { opacity: 0; transform: translate(calc(-50% + 140px), -50%) scaleX(-1) rotate(15deg) scale(0.85); }
+      36% { opacity: 1; transform: translate(calc(-50% - 14px), -50%) scaleX(-1) rotate(45deg) scale(1.08); }
+      100% { opacity: 0; transform: translate(calc(-50% - 76px), calc(-50% + 12px)) scaleX(-1) rotate(65deg) scale(0.78); }
+    }
+
+    /* 방패 형상 & 푸른 방어막 파동 */
+    .vfx-shield {
+      width: 78px;
+      height: 86px;
+      color: #63c5ff;
+      filter: drop-shadow(0 0 16px rgba(72, 184, 240, 0.72));
+      animation: shieldAppearDeflect 880ms var(--ease-out) forwards;
+    }
+
+    .vfx-shield.is-bypassed {
+      color: #6099c9;
+      animation: shieldBypassedFlicker 880ms var(--ease-out) forwards;
+    }
+
+    @keyframes shieldAppearDeflect {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
+      22% { opacity: 0.96; transform: translate(-50%, -50%) scale(1.08); }
+      36% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); filter: drop-shadow(0 0 24px rgba(130, 218, 255, 0.95)); }
+      75% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.02); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.12); }
+    }
+
+    @keyframes shieldBypassedFlicker {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+      22% { opacity: 0.82; transform: translate(-50%, -50%) scale(1.02); }
+      48% { opacity: 0.35; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 0 18px rgba(156, 122, 242, 0.8)); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.16); }
+    }
+
+    .vfx-ring {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid var(--ring-color, #63c5ff);
+      box-shadow: 0 0 18px var(--ring-glow, rgba(99, 197, 255, 0.7));
+      opacity: 0;
+      animation: ringExpandFade var(--ring-dur, 720ms) var(--ease-out) var(--ring-delay, 180ms) forwards;
+    }
+
+    @keyframes ringExpandFade {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(var(--ring-scale, 3.8)); }
+    }
+
+    /* 스파크 & 파편 입자 */
+    .vfx-spark {
+      width: var(--spark-w, 12px);
+      height: var(--spark-h, 3px);
+      border-radius: 999px;
+      background: var(--spark-color, #ffd56b);
+      box-shadow: 0 0 10px var(--spark-glow, rgba(255, 190, 75, 0.95));
+      opacity: 0;
+      animation: sparkBurst var(--spark-dur, 620ms) var(--ease-out) var(--spark-delay, 220ms) forwards;
+    }
+
+    @keyframes sparkBurst {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scaleX(0.6);
+      }
+      70% {
+        opacity: 0.95;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx, 40px)), calc(-50% + var(--dy, -30px))) rotate(var(--rot, 0deg)) scaleX(1.25);
+      }
+    }
+
+    /* 마법 구슬 / 에너지 빔 & 마력 폭발 */
+    .vfx-orb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #6ee7ff 38%, #8b5cf6 78%, transparent 100%);
+      box-shadow:
+        0 0 18px rgba(110, 231, 255, 0.95),
+        0 0 34px rgba(139, 92, 246, 0.8);
+      opacity: 0;
+    }
+
+    .vfx-orb.is-from-left {
+      animation: orbTravelLeft var(--orb-dur, 820ms) var(--ease-out) forwards;
+    }
+
+    .vfx-orb.is-from-right {
+      animation: orbTravelRight var(--orb-dur, 820ms) var(--ease-out) forwards;
+    }
+
+    .vfx-orb.is-pierce-left {
+      animation: orbPierceLeft 860ms var(--ease-out) forwards;
+    }
+
+    .vfx-orb.is-pierce-right {
+      animation: orbPierceRight 860ms var(--ease-out) forwards;
+    }
+
+    @keyframes orbTravelLeft {
+      0% { opacity: 0; transform: translate(calc(-50% - 125px), -50%) scale(0.55); }
+      25% { opacity: 1; transform: translate(calc(-50% - 4px), -50%) scale(1.25); }
+      45% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.55); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+    }
+
+    @keyframes orbTravelRight {
+      0% { opacity: 0; transform: translate(calc(-50% + 125px), -50%) scale(0.55); }
+      25% { opacity: 1; transform: translate(calc(-50% + 4px), -50%) scale(1.25); }
+      45% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.55); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+    }
+
+    @keyframes orbPierceLeft {
+      0% { opacity: 0; transform: translate(calc(-50% - 175px), calc(-50% - 10px)) scale(0.7); }
+      28% { opacity: 1; transform: translate(calc(-50% - 56px), calc(-50% - 26px)) scale(1.15); }
+      52% { opacity: 1; transform: translate(-50%, -50%) scale(1.35); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+    }
+
+    @keyframes orbPierceRight {
+      0% { opacity: 0; transform: translate(calc(-50% + 175px), calc(-50% - 10px)) scale(0.7); }
+      28% { opacity: 1; transform: translate(calc(-50% + 56px), calc(-50% - 26px)) scale(1.15); }
+      52% { opacity: 1; transform: translate(-50%, -50%) scale(1.35); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+    }
+
+    .vfx-magic-burst {
+      width: 112px;
+      height: 112px;
+      opacity: 0;
+      filter: drop-shadow(0 0 22px rgba(110, 231, 255, 0.85));
+      animation: magicExplosionPop 820ms var(--ease-out) 190ms forwards;
+    }
+
+    @keyframes magicExplosionPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.25) rotate(0deg); }
+      28% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(28deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55) rotate(68deg); }
+    }
+
+    /* 붉은 참격 선 (회피 실패 / 피격) */
+    .vfx-slash-svg {
+      width: 136px;
+      height: 136px;
+      filter: drop-shadow(0 0 14px rgba(242, 72, 72, 0.92));
+      opacity: 0;
+      animation: slashImpactFade 820ms var(--ease-out) 140ms forwards;
+    }
+
+    .vfx-slash-path {
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: slashStrokeDraw 320ms var(--ease-out) 150ms forwards;
+    }
+
+    @keyframes slashStrokeDraw {
+      0% { stroke-dashoffset: 220; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes slashImpactFade {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
+      24% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.14); }
+    }
+
+    /* 변화 보라색 오라 & 유예 3데미지 붉은 폭발 */
+    .vfx-shift-aura {
+      width: 146px;
+      height: 146px;
+      color: #b794ff;
+      filter: drop-shadow(0 0 20px rgba(156, 122, 242, 0.85));
+      opacity: 0;
+      animation: shiftAuraSpin 880ms var(--ease-out) forwards;
+    }
+
+    @keyframes shiftAuraSpin {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(-30deg); }
+      30% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(35deg); }
+      75% { opacity: 0.85; transform: translate(-50%, -50%) scale(1.0) rotate(90deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.22) rotate(130deg); }
+    }
+
+    .vfx-crimson-blast {
+      width: 164px;
+      height: 164px;
+      opacity: 0;
+      filter: drop-shadow(0 0 26px rgba(242, 65, 65, 0.95));
+      animation: crimsonBlastExplode 920ms var(--ease-out) forwards;
+    }
+
+    @keyframes crimsonBlastExplode {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.28) rotate(0deg); }
+      22% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(14deg); }
+      56% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.32) rotate(-8deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6) rotate(18deg); }
+    }
+
+    /* 플로팅 판정 텍스트 (MISS / 회피!, BLOCKED!, -3 HP 폭발!) */
+    .vfx-callout {
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      text-shadow:
+        0 2px 10px rgba(0, 0, 0, 0.9),
+        0 0 14px var(--callout-glow, rgba(255, 255, 255, 0.5));
+      color: var(--callout-color, #ffffff);
+      opacity: 0;
+      animation: calloutFloatUp 880ms var(--ease-out) var(--callout-delay, 120ms) forwards;
+    }
+
+    @keyframes calloutFloatUp {
+      0% { opacity: 0; transform: translate(-50%, calc(-50% + 12px)) scale(0.76); }
+      24% { opacity: 1; transform: translate(-50%, calc(-50% - 8px)) scale(1.1); }
+      68% { opacity: 1; transform: translate(-50%, calc(-50% - 18px)) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, calc(-50% - 30px)) scale(0.94); }
+    }
+
+    /* 스크롤 가능한 전투 텍스트 로그 박스 */
+    .combat-log-panel {
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 290px;
+      max-height: 360px;
+    }
+
+    .combat-log-scroll {
+      flex: 1;
+      overflow-y: auto;
+      background-color: var(--surface-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    .combat-log-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .combat-log-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .combat-log-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+    }
+
+    .log-entry {
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .log-entry:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .log-entry-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .log-turn-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .log-entry-body {
+      color: var(--text-primary);
+    }
+
+    .log-entry.is-system .log-entry-body {
+      color: var(--text-secondary);
+    }
+
+    .log-highlight-player {
+      color: var(--accent-emerald);
+      font-weight: 600;
+    }
+
+    .log-highlight-ai {
+      color: var(--accent-crimson);
+      font-weight: 600;
+    }
+
+    .log-highlight-shift {
+      color: var(--accent-violet);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       5. 하단 플레이어 영역 (플레이어 HUD + 5개 행동 버튼)
+       ========================================================================== */
+    .player-zone {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .action-deck {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .action-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 92px;
+      padding: 14px 14px 12px;
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      text-align: left;
+      transition:
+        transform 150ms var(--ease-out),
+        background-color 150ms var(--ease-out),
+        border-color 150ms var(--ease-out);
+    }
+
+    .action-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background-color: var(--surface-card-hover);
+      border-color: var(--btn-accent, var(--border-strong));
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .action-btn-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .action-icon-box {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--btn-accent-dim, rgba(255, 255, 255, 0.06));
+      color: var(--btn-accent, var(--text-primary));
+    }
+
+    .action-icon-box svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .action-hotkey {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .action-label-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .action-name {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .action-hint {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* ==========================================================================
+       6. 게임 시작 모달 (간결한 타이틀 + 시작/규칙 안내)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(7, 10, 16, 0.84);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 1;
+      transition: opacity 200ms var(--ease-out);
+    }
+
+    .modal-backdrop.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-modal {
+      width: 100%;
+      max-width: 520px;
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-kicker {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--accent-gold);
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 700;
+      line-height: 1.25;
+      text-wrap: balance;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 0.9375rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      max-width: 60ch;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .modal-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-note {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 24px;
+      border-radius: var(--radius-md);
+      background-color: var(--accent-gold);
+      color: #11151d;
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: transform 150ms var(--ease-out), filter 150ms var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--surface-card-hover);
+    }
+
+    /* ==========================================================================
+       6-B. 승패 결과 모달
+       ========================================================================== */
+    .result-modal {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    .result-banner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .result-icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .result-icon-box svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .result-modal.is-victory .result-icon-box {
+      background-color: var(--accent-emerald-dim);
+      color: var(--accent-emerald);
+    }
+
+    .result-modal.is-victory .modal-kicker {
+      color: var(--accent-emerald);
+    }
+
+    .result-modal.is-defeat .result-icon-box {
+      background-color: var(--accent-crimson-dim);
+      color: var(--accent-crimson);
+    }
+
+    .result-modal.is-defeat .modal-kicker {
+      color: var(--accent-crimson);
+    }
+
+    .result-modal.is-draw .result-icon-box {
+      background-color: var(--accent-gold-dim);
+      color: var(--accent-gold);
+    }
+
+    .result-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      background-color: var(--surface-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .result-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .result-stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .result-stat-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .result-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .log-detail-line {
+      margin-top: 4px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .log-dmg-text {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .log-settlement-callout {
+      display: block;
+      margin-top: 4px;
+      color: var(--accent-gold);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       6-C. 게임 규칙(도움말) 모달
+       ========================================================================== */
+    .rules-backdrop {
+      z-index: 60;
+    }
+
+    .rules-modal {
+      width: 100%;
+      max-width: 760px;
+      max-height: min(88dvh, 760px);
+      background-color: var(--surface-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .rules-modal-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .btn-close-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .btn-close-icon:hover {
+      background-color: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+
+    .rules-scroll-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-right: 4px;
+    }
+
+    .rules-scroll-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .rules-scroll-body::-webkit-scrollbar-thumb {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+    }
+
+    .rules-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rules-section-title {
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .rules-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background-color: var(--surface-inset);
+    }
+
+    .rules-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      text-align: left;
+    }
+
+    .rules-table th,
+    .rules-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      vertical-align: top;
+    }
+
+    .rules-table th {
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: rgba(255, 255, 255, 0.03);
+      white-space: nowrap;
+    }
+
+    .rules-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .rules-action-name {
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .rules-dmg {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-gold);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .rules-callout {
+      background-color: var(--accent-violet-dim);
+      border: 1px solid rgba(156, 122, 242, 0.35);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.8125rem;
+      line-height: 1.55;
+      color: #ded2ff;
+    }
+
+    /* ==========================================================================
+       7. 반응형 & 접근성 (모바일 대응 및 모션 감소 설정)
+       ========================================================================== */
+    @media (max-width: 860px) {
+      .hud-panel {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .hud-status-group {
+        justify-content: flex-start;
+      }
+
+      .battle-stage {
+        grid-template-columns: 1fr;
+      }
+
+      .combat-log-panel {
+        min-height: 210px;
+        max-height: 240px;
+      }
+
+      .action-deck {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .action-btn:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 12px;
+        gap: 10px;
+      }
+
+      .modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .start-modal,
+      .rules-modal {
+        padding: 20px;
+      }
+
+      .top-utility-meta {
+        display: none;
+      }
+
+      .top-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       메인 게임 화면 컨테이너
+       ======================================================================== -->
+  <main class="app-shell" aria-label="1:1 턴제 심리전 카드 배틀">
+    <!-- 상단 유틸리티 바 -->
+    <header class="top-utility-bar">
+      <div class="brand-title">Mind Duel</div>
+
+      <div class="top-utility-meta">
+        <span>1:1 턴제 심리전</span>
+        <span aria-hidden="true">·</span>
+        <span>현재 <span id="turn-counter" class="turn-readout">턴 1</span></span>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="rules-btn" class="btn-utility">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+          </svg>
+          <span>게임 규칙 보기</span>
+        </button>
+        <button type="button" id="sound-toggle-btn" class="btn-utility" aria-pressed="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <span id="sound-toggle-label">효과음 켜짐</span>
+        </button>
+        <button type="button" id="restart-btn" class="btn-utility">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>새 게임</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- [상단] 적(AI) 상태창 -->
+    <section id="ai-hud-panel" class="hud-panel" aria-label="적 AI 상태창">
+      <div class="fighter-identity">
+        <div class="fighter-name-row">
+          <span class="fighter-role">적 · AI</span>
+          <h2 id="ai-name" class="fighter-name">그림자 결투자</h2>
+        </div>
+      </div>
+
+      <div class="hp-block">
+        <div class="hp-header">
+          <span class="hp-label">체력</span>
+          <span id="ai-hp-text" class="hp-numbers">10 / 10</span>
+        </div>
+        <div class="hp-track" role="progressbar" aria-label="적 체력" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10" id="ai-hp-bar-wrap">
+          <div id="ai-hp-fill" class="hp-fill enemy"></div>
+        </div>
+      </div>
+
+      <div class="hud-status-group">
+        <div id="ai-pending-status" class="pending-status" aria-label="적 유예 상태(다음 1턴)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="ai-pending-text">유예 상태(다음 1턴): 비활성</span>
+        </div>
+        <div id="ai-buff-status" class="buff-status" aria-label="적 변화 버프 상태">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+          <span id="ai-buff-text">변화: 비활성</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- [중앙] 선택 행동 카드 대치 영역 & 스크롤 가능한 전투 로그 -->
+    <section class="battle-stage" aria-label="중앙 전투 영역">
+      <!-- 양측 선택 행동 카드 영역 -->
+      <div id="duel-arena" class="duel-arena">
+        <div class="panel-header">
+          <h3 class="panel-title">행동 대치</h3>
+          <span id="duel-status-text" class="panel-subtitle">행동을 선택하세요</span>
+        </div>
+
+        <div class="duel-cards-row">
+          <!-- 플레이어 선택 카드 -->
+          <div class="duel-slot">
+            <span class="slot-owner">플레이어 선택</span>
+            <div id="player-reveal-card" class="reveal-card">
+              <div class="reveal-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="reveal-card-name">대기 중</div>
+              <div class="reveal-card-desc">하단에서 행동 선택</div>
+            </div>
+          </div>
+
+          <!-- 중앙 VS 표시 -->
+          <div id="duel-vs-divider" class="duel-vs-divider" aria-hidden="true">
+            <span class="vs-mark">VS</span>
+            <span id="vs-turn-label" class="vs-state">턴 1</span>
+          </div>
+
+          <!-- 적(AI) 선택 카드 -->
+          <div class="duel-slot">
+            <span class="slot-owner">AI 선택</span>
+            <div id="ai-reveal-card" class="reveal-card">
+              <div class="reveal-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="reveal-card-name">미공개</div>
+              <div class="reveal-card-desc">플레이어 선택 후 공개</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 중앙 전투 시각 이펙트(VFX) 오버레이 -->
+        <div id="duel-vfx-layer" class="duel-vfx-layer" aria-hidden="true"></div>
+      </div>
+
+      <!-- 전투 텍스트 로그 박스 (스크롤 가능) -->
+      <div class="combat-log-panel">
+        <div class="panel-header">
+          <h3 class="panel-title">전투 및 심리전 기록</h3>
+          <span id="log-count-label" class="panel-subtitle">기록 0건</span>
+        </div>
+        <div id="combat-log" class="combat-log-scroll" role="log" aria-live="polite" aria-label="전투 로그"></div>
+      </div>
+    </section>
+
+    <!-- [하단] 플레이어 상태창 및 5개 행동 버튼 -->
+    <section class="player-zone" aria-label="플레이어 상태 및 행동 선택">
+      <!-- 플레이어 상태창 -->
+      <div id="player-hud-panel" class="hud-panel">
+        <div class="fighter-identity">
+          <div class="fighter-name-row">
+            <span class="fighter-role">나 · 플레이어</span>
+            <h2 class="fighter-name">도전자</h2>
+          </div>
+        </div>
+
+        <div class="hp-block">
+          <div class="hp-header">
+            <span class="hp-label">체력</span>
+            <span id="player-hp-text" class="hp-numbers">10 / 10</span>
+          </div>
+          <div class="hp-track" role="progressbar" aria-label="플레이어 체력" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10" id="player-hp-bar-wrap">
+            <div id="player-hp-fill" class="hp-fill player"></div>
+          </div>
+        </div>
+
+        <div class="hud-status-group">
+          <div id="player-pending-status" class="pending-status" aria-label="플레이어 유예 상태(다음 1턴)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span id="player-pending-text">유예 상태(다음 1턴): 비활성</span>
+          </div>
+          <div id="player-buff-status" class="buff-status" aria-label="플레이어 변화 버프 상태">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+            <span id="player-buff-text">변화: 비활성</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5개의 행동 버튼 (공격, 마법, 변화, 방어, 회피) -->
+      <div id="action-deck" class="action-deck" role="group" aria-label="행동 선택 버튼"></div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       게임 시작 모달 (타이틀 + 게임 시작 / 규칙 보기)
+       ======================================================================== -->
+  <div id="start-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="start-modal">
+      <div class="modal-header">
+        <span class="modal-kicker">1:1 턴제 심리전 카드 배틀</span>
+        <h1 id="modal-title" class="modal-title">Mind Duel</h1>
+        <p class="modal-desc">
+          공격·마법·변화·방어·회피 5가지 행동과 상성을 뒤집는 '변화'를 읽고 겨루는 1:1 턴제 심리전 게임입니다. 상대보다 먼저 체력 10을 모두 깎아 승리하세요.
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <span class="modal-note">단축키 1~5번으로도 행동을 선택할 수 있습니다.</span>
+        <div class="modal-actions-row">
+          <button type="button" id="start-rules-btn" class="btn-secondary">게임 규칙 보기</button>
+          <button type="button" id="start-game-btn" class="btn-primary">
+            <span>게임 시작</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       승리 / 패배 결과 모달
+       ======================================================================== -->
+  <div id="result-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div id="result-modal-card" class="result-modal">
+      <div class="result-banner">
+        <div id="result-icon-box" class="result-icon-box" aria-hidden="true"></div>
+        <div class="modal-header">
+          <span id="result-kicker" class="modal-kicker">전투 종료</span>
+          <h2 id="result-title" class="modal-title">승리했습니다</h2>
+        </div>
+      </div>
+
+      <p id="result-desc" class="modal-desc"></p>
+
+      <div class="result-summary-grid">
+        <div class="result-stat">
+          <span class="result-stat-label">진행 턴</span>
+          <span id="result-turns" class="result-stat-value">0턴</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat-label">내 남은 체력</span>
+          <span id="result-player-hp" class="result-stat-value">0 / 10</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat-label">적 남은 체력</span>
+          <span id="result-ai-hp" class="result-stat-value">0 / 10</span>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" id="result-home-btn" class="btn-secondary">처음 화면</button>
+        <button type="button" id="play-again-btn" class="btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>다시 하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       게임 규칙(도움말) 모달
+       ======================================================================== -->
+  <div id="rules-modal" class="modal-backdrop rules-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="rules-modal">
+      <div class="rules-modal-top">
+        <div class="modal-header">
+          <span class="modal-kicker">전투 규칙 및 상성표</span>
+          <h2 id="rules-title" class="modal-title">Mind Duel 게임 가이드</h2>
+        </div>
+        <button type="button" id="rules-close-x" class="btn-close-icon" aria-label="규칙 창 닫기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="rules-scroll-body">
+        <div class="rules-section">
+          <h3 class="rules-section-title">1. 기본 행동 상성표 (양측 동시 판정)</h3>
+          <div class="rules-table-wrap">
+            <table class="rules-table">
+              <thead>
+                <tr>
+                  <th>행동</th>
+                  <th>기본 피해</th>
+                  <th>유효 (2 피해)</th>
+                  <th>상쇄 (1 피해)</th>
+                  <th>무효 (0 피해)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="rules-action-name">공격</td>
+                  <td class="rules-dmg">2</td>
+                  <td>마법 · 변화 · 회피</td>
+                  <td>공격</td>
+                  <td>방어</td>
+                </tr>
+                <tr>
+                  <td class="rules-action-name">마법</td>
+                  <td class="rules-dmg">2</td>
+                  <td>공격 · 변화 · 방어</td>
+                  <td>마법</td>
+                  <td>회피</td>
+                </tr>
+                <tr>
+                  <td class="rules-action-name">변화</td>
+                  <td class="rules-dmg">0</td>
+                  <td colspan="3">다음 1턴간 공격·마법·방어·회피 상성을 모두 반대로 적용 (직전 턴 사용 시 연속 사용 불가)</td>
+                </tr>
+                <tr>
+                  <td class="rules-action-name">방어</td>
+                  <td class="rules-dmg">0</td>
+                  <td colspan="3">평소엔 공격 차단 / 마법 피격 · <strong>변화 중엔 마법 차단 / 공격 피격</strong></td>
+                </tr>
+                <tr>
+                  <td class="rules-action-name">회피</td>
+                  <td class="rules-dmg">0</td>
+                  <td colspan="3">평소엔 마법 차단 / 공격 피격 · <strong>변화 중엔 공격 차단 / 마법 피격</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rules-section">
+          <h3 class="rules-section-title">2. '변화' 역전 · 연속 사용 불가 · 유예 상태(다음 1턴) 규칙</h3>
+          <div class="rules-callout">
+            • <strong>변화 연속 사용 제한:</strong> 플레이어와 AI 모두 직전 턴에 '변화'를 사용했다면 이번 턴에는 '변화'를 다시 사용할 수 없습니다.<br />
+            • <strong>변화 상태 상성 역전 (다음 1턴 유지):</strong> 변화 버프가 적용된 다음 1턴 동안은 <strong>공격</strong>(방어 유효·회피 무효), <strong>마법</strong>(회피 유효·방어 무효), <strong>방어</strong>(마법 차단·공격 피격), <strong>회피</strong>(공격 차단·마법 피격) 모두 상성이 반대로 작동합니다.<br />
+            • <strong>'변화' 선택 턴 피격 시 피해 유예:</strong> <strong>'변화' 행동을 선택한 바로 그 턴</strong>에 상대의 공격 또는 마법에 맞으면 즉시 HP 피해를 받지 않고(0 데미지), 턴 종료 시 다음 1턴간 <strong>'유예 상태'</strong>가 부여됩니다. (변화를 선택하지 않은 턴에는 기존 상성·방어·회피 규칙대로 즉시 판정됩니다.)<br />
+            • <strong>'유예 상태' 정산 (피격 시 무조건 3 데미지):</strong> 유예 상태가 유지되는 다음 1턴 동안 일반 유효타든 같은 기술 충돌(반감 피해)이든 어떤 형태로든 피해를 입는 판정이 발생하면 원래 데미지 대신 <strong>무조건 3 데미지</strong>를 입습니다. 피해를 입지 않고 그 턴이 끝나면 유예 상태는 해제됩니다.
+          </div>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" id="rules-close-btn" class="btn-primary">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ======================================================================
+         1. 게임 데이터 정의 (5가지 행동)
+         ====================================================================== */
+      const MAX_HP = 10;
+
+      const ACTIONS = [
+        {
+          id: "attack",
+          name: "공격",
+          hotkey: "1",
+          hint: "기본 2 피해 · 방어에 막힘",
+          accent: "#df5757",
+          accentDim: "rgba(223, 87, 87, 0.16)",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" y1="19" x2="19" y2="13"></line><line x1="16" y1="16" x2="20" y2="20"></line><line x1="19" y1="21" x2="21" y2="19"></line></svg>`
+        },
+        {
+          id: "magic",
+          name: "마법",
+          hotkey: "2",
+          hint: "기본 2 피해 · 회피에 막힘",
+          accent: "#5c8ef2",
+          accentDim: "rgba(92, 142, 242, 0.16)",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.8 8.5L21.5 9.2L16.4 13.7L17.9 20.4L12 16.9L6.1 20.4L7.6 13.7L2.5 9.2L9.2 8.5L12 2Z"></path></svg>`
+        },
+        {
+          id: "shift",
+          name: "변화",
+          hotkey: "3",
+          hint: "다음 1턴 상성 반전 · 선택 턴 피격 유예",
+          accent: "#9c7af2",
+          accentDim: "rgba(156, 122, 242, 0.16)",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>`
+        },
+        {
+          id: "defend",
+          name: "방어",
+          hotkey: "4",
+          hint: "공격 차단 / 변화 시 마법 차단",
+          accent: "#38b882",
+          accentDim: "rgba(56, 184, 130, 0.16)",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`
+        },
+        {
+          id: "evade",
+          name: "회피",
+          hotkey: "5",
+          hint: "마법 차단 / 변화 시 공격 차단",
+          accent: "#d6a84f",
+          accentDim: "rgba(214, 168, 79, 0.16)",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>`
+        }
+      ];
+
+      /* ======================================================================
+         2. 게임 상태 관리
+         ====================================================================== */
+      const state = {
+        phase: "START_MENU", // 'START_MENU' | 'PLAYING' | 'GAME_OVER'
+        turn: 1,
+        isResolving: false,
+        soundEnabled: true,
+        turnTimerId: null,
+        vfxTimerId: null,
+        player: {
+          hp: MAX_HP,
+          shiftBuff: false,
+          pendingDamage: false
+        },
+        ai: {
+          name: "그림자 결투자",
+          hp: MAX_HP,
+          shiftBuff: false,
+          pendingDamage: false
+        },
+        playerHistory: [],
+        logs: []
+      };
+
+      /* ======================================================================
+         3. DOM 요소 참조
+         ====================================================================== */
+      const dom = {
+        turnCounter: document.getElementById("turn-counter"),
+        vsTurnLabel: document.getElementById("vs-turn-label"),
+        duelStatusText: document.getElementById("duel-status-text"),
+
+        aiHudPanel: document.getElementById("ai-hud-panel"),
+        aiName: document.getElementById("ai-name"),
+        aiHpText: document.getElementById("ai-hp-text"),
+        aiHpFill: document.getElementById("ai-hp-fill"),
+        aiHpBarWrap: document.getElementById("ai-hp-bar-wrap"),
+        aiBuffStatus: document.getElementById("ai-buff-status"),
+        aiBuffText: document.getElementById("ai-buff-text"),
+        aiPendingStatus: document.getElementById("ai-pending-status"),
+        aiPendingText: document.getElementById("ai-pending-text"),
+
+        playerHudPanel: document.getElementById("player-hud-panel"),
+        playerHpText: document.getElementById("player-hp-text"),
+        playerHpFill: document.getElementById("player-hp-fill"),
+        playerHpBarWrap: document.getElementById("player-hp-bar-wrap"),
+        playerBuffStatus: document.getElementById("player-buff-status"),
+        playerBuffText: document.getElementById("player-buff-text"),
+        playerPendingStatus: document.getElementById("player-pending-status"),
+        playerPendingText: document.getElementById("player-pending-text"),
+
+        duelArena: document.getElementById("duel-arena"),
+        duelVsDivider: document.getElementById("duel-vs-divider"),
+        duelVfxLayer: document.getElementById("duel-vfx-layer"),
+        playerRevealCard: document.getElementById("player-reveal-card"),
+        aiRevealCard: document.getElementById("ai-reveal-card"),
+
+        combatLog: document.getElementById("combat-log"),
+        logCountLabel: document.getElementById("log-count-label"),
+        actionDeck: document.getElementById("action-deck"),
+
+        startModal: document.getElementById("start-modal"),
+        startRulesBtn: document.getElementById("start-rules-btn"),
+        startGameBtn: document.getElementById("start-game-btn"),
+        restartBtn: document.getElementById("restart-btn"),
+        rulesBtn: document.getElementById("rules-btn"),
+        rulesModal: document.getElementById("rules-modal"),
+        rulesCloseX: document.getElementById("rules-close-x"),
+        rulesCloseBtn: document.getElementById("rules-close-btn"),
+        soundToggleBtn: document.getElementById("sound-toggle-btn"),
+        soundToggleLabel: document.getElementById("sound-toggle-label"),
+
+        resultModal: document.getElementById("result-modal"),
+        resultModalCard: document.getElementById("result-modal-card"),
+        resultIconBox: document.getElementById("result-icon-box"),
+        resultKicker: document.getElementById("result-kicker"),
+        resultTitle: document.getElementById("result-title"),
+        resultDesc: document.getElementById("result-desc"),
+        resultTurns: document.getElementById("result-turns"),
+        resultPlayerHp: document.getElementById("result-player-hp"),
+        resultAiHp: document.getElementById("result-ai-hp"),
+        playAgainBtn: document.getElementById("play-again-btn"),
+        resultHomeBtn: document.getElementById("result-home-btn")
+      };
+
+      /* ======================================================================
+         4. Web Audio API 효과음 (외부 오디오 파일 없이 가벼운 클릭/공개음 생성)
+         ====================================================================== */
+      let audioCtx = null;
+
+      function playTone(freq, durationMs, type, volume) {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume || 0.05, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationMs / 1000);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + durationMs / 1000);
+        } catch (err) {
+          // 브라우저 자동재생 정책 등으로 오디오 생성이 제한될 경우 무시
+        }
+      }
+
+      /* ======================================================================
+         5. UI 렌더링 함수
+         ====================================================================== */
+      function getActionHint(action) {
+        const isShifted = state.player.shiftBuff;
+
+        if (action.id === "attack") {
+          return isShifted ? "변화 적용 · 방어 유효 / 회피 무효" : "기본 2 피해 · 방어에 막힘";
+        }
+        if (action.id === "magic") {
+          return isShifted ? "변화 적용 · 회피 유효 / 방어 무효" : "기본 2 피해 · 회피에 막힘";
+        }
+        if (action.id === "defend") {
+          return isShifted ? "변화 방어 · 마법 무효 / 공격 피격" : "공격 무효 / 마법 피격";
+        }
+        if (action.id === "evade") {
+          return isShifted ? "변화 회피 · 공격 무효 / 마법 피격" : "마법 무효 / 공격 피격";
+        }
+        if (action.id === "shift" && isShifted) {
+          return "연속 사용 불가 (직전 턴 사용)";
+        }
+        return "다음 1턴 상성 반전 · 선택 턴 피격 유예";
+      }
+
+      function renderActionButtons() {
+        dom.actionDeck.innerHTML = ACTIONS.map((action) => {
+          const isConsecutiveShift = action.id === "shift" && state.player.shiftBuff;
+          const disabled = state.phase !== "PLAYING" || state.isResolving || isConsecutiveShift;
+          const dynamicHint = getActionHint(action);
+          return `
+            <button
+              type="button"
+              class="action-btn"
+              data-action-id="${action.id}"
+              style="--btn-accent: ${action.accent}; --btn-accent-dim: ${action.accentDim};"
+              ${disabled ? "disabled" : ""}
+            >
+              <div class="action-btn-top">
+                <div class="action-icon-box">${action.icon}</div>
+                <span class="action-hotkey">[${action.hotkey}]</span>
+              </div>
+              <div class="action-label-group">
+                <span class="action-name">${action.name}</span>
+                <span class="action-hint">${dynamicHint}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function renderHud() {
+        // 턴 표시
+        dom.turnCounter.textContent = `턴 ${state.turn}`;
+        dom.vsTurnLabel.textContent = `턴 ${state.turn}`;
+
+        // 적(AI) 상태
+        dom.aiHpText.textContent = `${state.ai.hp} / ${MAX_HP}`;
+        dom.aiHpFill.style.transform = `scaleX(${Math.max(0, state.ai.hp) / MAX_HP})`;
+        dom.aiHpBarWrap.setAttribute("aria-valuenow", String(state.ai.hp));
+        dom.aiBuffStatus.classList.toggle("is-active", state.ai.shiftBuff);
+        dom.aiHudPanel.classList.toggle("is-shift-active", state.ai.shiftBuff);
+        dom.aiBuffText.textContent = state.ai.shiftBuff ? "변화: 활성 (이번 턴 적용)" : "변화: 비활성";
+        dom.aiPendingStatus.classList.toggle("is-pending", state.ai.pendingDamage);
+        dom.aiHudPanel.classList.toggle("is-pending-active", state.ai.pendingDamage);
+        dom.aiPendingText.textContent = state.ai.pendingDamage
+          ? "유예 상태(다음 1턴): 활성 (피격 시 3 피해)"
+          : "유예 상태(다음 1턴): 비활성";
+
+        // 플레이어 상태
+        dom.playerHpText.textContent = `${state.player.hp} / ${MAX_HP}`;
+        dom.playerHpFill.style.transform = `scaleX(${Math.max(0, state.player.hp) / MAX_HP})`;
+        dom.playerHpBarWrap.setAttribute("aria-valuenow", String(state.player.hp));
+        dom.playerBuffStatus.classList.toggle("is-active", state.player.shiftBuff);
+        dom.playerHudPanel.classList.toggle("is-shift-active", state.player.shiftBuff);
+        dom.playerBuffText.textContent = state.player.shiftBuff ? "변화: 활성 (이번 턴 적용)" : "변화: 비활성";
+        dom.playerPendingStatus.classList.toggle("is-pending", state.player.pendingDamage);
+        dom.playerHudPanel.classList.toggle("is-pending-active", state.player.pendingDamage);
+        dom.playerPendingText.textContent = state.player.pendingDamage
+          ? "유예 상태(다음 1턴): 활성 (피격 시 3 피해)"
+          : "유예 상태(다음 1턴): 비활성";
+      }
+
+      function setRevealCard(cardEl, action, placeholderTitle, placeholderDesc, isThinking, wasShifted) {
+        cardEl.classList.remove("is-revealed", "is-thinking", "is-shifted");
+        cardEl.style.removeProperty("--card-accent");
+        cardEl.style.removeProperty("--card-accent-dim");
+
+        if (action) {
+          const shiftApplied = wasShifted && action.id !== "shift";
+
+          cardEl.classList.add("is-revealed");
+          if (shiftApplied) {
+            cardEl.classList.add("is-shifted");
+          }
+          cardEl.style.setProperty("--card-accent", action.accent);
+          cardEl.style.setProperty("--card-accent-dim", action.accentDim);
+          cardEl.innerHTML = `
+            <div class="reveal-card-icon">${action.icon}</div>
+            <div class="reveal-card-name">${action.name}</div>
+            ${shiftApplied ? `<div class="reveal-card-shift-note">변화 상성 역전 적용</div>` : ""}
+            <div class="reveal-card-desc">${action.hint}</div>
+          `;
+          return;
+        }
+
+        if (isThinking) {
+          cardEl.classList.add("is-thinking");
+        }
+
+        cardEl.innerHTML = `
+          <div class="reveal-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
+          <div class="reveal-card-name">${placeholderTitle}</div>
+          <div class="reveal-card-desc">${placeholderDesc}</div>
+        `;
+      }
+
+      function triggerDamageFlash(hudPanelEl) {
+        hudPanelEl.classList.remove("is-damaged");
+        void hudPanelEl.offsetWidth;
+        hudPanelEl.classList.add("is-damaged");
+        const onAnimEnd = () => {
+          hudPanelEl.classList.remove("is-damaged");
+        };
+        hudPanelEl.addEventListener("animationend", onAnimEnd, { once: true });
+      }
+
+      function appendLog(entry) {
+        state.logs.push(entry);
+        dom.logCountLabel.textContent = `기록 ${state.logs.length}건`;
+
+        const item = document.createElement("div");
+        item.className = `log-entry ${entry.isSystem ? "is-system" : ""}`;
+        item.innerHTML = `
+          <div class="log-entry-head">
+            <span class="log-turn-num">${entry.tag}</span>
+            <span>${entry.subtitle}</span>
+          </div>
+          <div class="log-entry-body">${entry.html}</div>
+        `;
+        dom.combatLog.appendChild(item);
+        dom.combatLog.scrollTop = dom.combatLog.scrollHeight;
+      }
+
+      function clearLogs() {
+        state.logs = [];
+        dom.combatLog.innerHTML = "";
+        dom.logCountLabel.textContent = "기록 0건";
+      }
+
+      /* ======================================================================
+         6. 전투 판정 엔진 (동시 판정 + 1턴 '변화' 공/마/방/회 반전 + 유예 피해)
+         ====================================================================== */
+      /**
+       * 공격자 행동이 방어자 행동에 입히는 피해와 판정 사유를 계산합니다.
+       * - 기본 상성: 공격(방어 무효 / 마·변·회 유효), 마법(회피 무효 / 공·변·방 유효)
+       * - 변화 상태: 공격·마법·방어·회피 모두 상성이 반대로 적용됨
+       */
+      function resolveStrike(params) {
+        const {
+          attackerActionId,
+          attackerHasShift,
+          defenderActionId,
+          defenderHasShift
+        } = params;
+
+        if (attackerActionId !== "attack" && attackerActionId !== "magic") {
+          if (attackerActionId === "shift") {
+            return { damage: 0, reason: "다음 턴 '변화' 상태 부여 준비" };
+          }
+          if (attackerActionId === "defend") {
+            return { damage: 0, reason: "방어 태세 유지" };
+          }
+          return { damage: 0, reason: "회피 태세 유지" };
+        }
+
+        const isAttack = attackerActionId === "attack";
+        const attackerInverted = Boolean(attackerHasShift);
+        const defenderInverted = Boolean(defenderHasShift);
+
+        // 1) 같은 공격/마법 상쇄 및 비수비 행동(마법/공격/변화) 피격 판정
+        if (isAttack) {
+          if (defenderActionId === "attack") {
+            return { damage: 1, reason: "공격끼리 충돌하여 피해 반감 (1 데미지)" };
+          }
+          if (defenderActionId === "magic" || defenderActionId === "shift") {
+            return {
+              damage: 2,
+              reason: attackerInverted ? "변화 공격 적중 (2 데미지)" : "공격 적중 (2 데미지)"
+            };
+          }
+        } else {
+          if (defenderActionId === "magic") {
+            return { damage: 1, reason: "마법끼리 충돌하여 피해 반감 (1 데미지)" };
+          }
+          if (defenderActionId === "attack" || defenderActionId === "shift") {
+            return {
+              damage: 2,
+              reason: attackerInverted ? "변화 마법 적중 (2 데미지)" : "마법 적중 (2 데미지)"
+            };
+          }
+        }
+
+        // 2) 방어/회피 수비 행동 + '변화' 상태 역전 판정
+        const defenderActionName = defenderActionId === "defend" ? "방어" : "회피";
+        const effectiveStance = defenderInverted
+          ? defenderActionId === "defend"
+            ? "evade"
+            : "defend"
+          : defenderActionId;
+
+        const isBlocked = isAttack
+          ? attackerInverted
+            ? effectiveStance === "evade"
+            : effectiveStance === "defend"
+          : attackerInverted
+          ? effectiveStance === "defend"
+          : effectiveStance === "evade";
+
+        if (isBlocked) {
+          return {
+            damage: 0,
+            reason: defenderInverted
+              ? `변화된 ${defenderActionName}에 막힘 (무효)`
+              : `상대 ${defenderActionName}에 막힘 (무효)`
+          };
+        }
+
+        return {
+          damage: 2,
+          reason: defenderInverted
+            ? `변화된 ${defenderActionName}의 약점을 뚫고 적중 (2 데미지)`
+            : `${defenderActionName}를 뚫고 적중 (2 데미지)`
+        };
+      }
+
+      /* ======================================================================
+         6-B. 가중치 기반 심리전 AI 알고리즘
+         ====================================================================== */
+      function pickWeightedAction(weights, disallowShift) {
+        const entries = Object.entries(weights)
+          .filter(([id]) => !(disallowShift && id === "shift"))
+          .map(([id, w]) => [id, Math.max(1, w)]);
+        const total = entries.reduce((sum, [, w]) => sum + w, 0);
+        let roll = Math.random() * total;
+        for (const [id, w] of entries) {
+          roll -= w;
+          if (roll <= 0) {
+            return ACTIONS.find((a) => a.id === id) || ACTIONS[0];
+          }
+        }
+        return ACTIONS[0];
+      }
+
+      function chooseAiAction(playerHasShift, aiHasShift, playerHadPending, aiHadPending) {
+        const weights = {
+          attack: 24,
+          magic: 24,
+          shift: aiHasShift ? 0 : 16,
+          defend: 18,
+          evade: 18
+        };
+
+        // 1) AI가 '유예 상태(다음 1턴)'인 경우: 반감 충돌 포함 어떤 피해를 입어도 3 데미지이므로 수비 최우선
+        if (aiHadPending) {
+          weights.attack = 4;
+          weights.magic = 4;
+          weights.shift = 0;
+
+          const recentAttacks = state.playerHistory.filter((id) => id === "attack").length;
+          const recentMagics = state.playerHistory.filter((id) => id === "magic").length;
+
+          const idealAttackCounter = playerHasShift ? "evade" : "defend";
+          const idealMagicCounter = playerHasShift ? "defend" : "evade";
+
+          if (recentAttacks > recentMagics) {
+            weights[idealAttackCounter] += 55;
+            weights[idealMagicCounter] += 22;
+          } else if (recentMagics > recentAttacks) {
+            weights[idealMagicCounter] += 55;
+            weights[idealAttackCounter] += 22;
+          } else {
+            weights[idealAttackCounter] += 38;
+            weights[idealMagicCounter] += 38;
+          }
+
+          return pickWeightedAction(weights, aiHasShift);
+        }
+
+        // 2) 플레이어가 '유예 상태(다음 1턴)'인 경우: 어떤 피해든 적중 시 3 데미지이므로 공격/마법 가중치 강화
+        if (playerHadPending) {
+          weights.attack += 22;
+          weights.magic += 22;
+          if (!aiHasShift) {
+            weights.shift = 6;
+          }
+        }
+
+        // 3) AI가 '변화' 버프를 보유한 경우: 연속 변화 불가, 이번 턴 공/마 활용
+        if (aiHasShift) {
+          weights.attack += 22;
+          weights.magic += 22;
+          weights.shift = 0;
+        }
+
+        // 4) 플레이어가 이전 턴에 '변화'를 사용한 경우: 변화 중 상성 반전을 예측해 대응 수비 강화
+        if (playerHasShift) {
+          if (!aiHasShift) {
+            weights.shift = Math.max(4, weights.shift - 10);
+          }
+
+          const recentAttacks = state.playerHistory.filter((id) => id === "attack").length;
+          const recentMagics = state.playerHistory.filter((id) => id === "magic").length;
+
+          const counterShiftedAttack = aiHasShift ? "defend" : "evade";
+          const counterShiftedMagic = aiHasShift ? "evade" : "defend";
+
+          if (recentAttacks > recentMagics) {
+            weights[counterShiftedAttack] += 36;
+            weights[counterShiftedMagic] += 12;
+          } else if (recentMagics > recentAttacks) {
+            weights[counterShiftedMagic] += 36;
+            weights[counterShiftedAttack] += 12;
+          } else {
+            weights[counterShiftedAttack] += 26;
+            weights[counterShiftedMagic] += 26;
+          }
+        }
+
+        // 5) 최근 플레이어 패턴 기반 심리전 보정 (최근 3턴 분석)
+        const recent = state.playerHistory.slice(-3);
+        const defendCount = recent.filter((id) => id === "defend").length;
+        const evadeCount = recent.filter((id) => id === "evade").length;
+
+        if (defendCount >= 2) {
+          const pierceTarget = playerHasShift
+            ? aiHasShift
+              ? "magic"
+              : "attack"
+            : aiHasShift
+            ? "attack"
+            : "magic";
+          weights[pierceTarget] += 24;
+        }
+        if (evadeCount >= 2) {
+          const pierceTarget = playerHasShift
+            ? aiHasShift
+              ? "attack"
+              : "magic"
+            : aiHasShift
+            ? "magic"
+            : "attack";
+          weights[pierceTarget] += 24;
+        }
+
+        // 6) 체력 상황 반영
+        if (state.player.hp <= 2) {
+          weights.attack += 18;
+          weights.magic += 18;
+        }
+
+        return pickWeightedAction(weights, aiHasShift);
+      }
+
+      /* ======================================================================
+         7. 핵심 게임 진행 흐름
+         ====================================================================== */
+      function openRulesModal() {
+        dom.rulesModal.classList.remove("is-hidden");
+        playTone(500, 60, "sine", 0.03);
+      }
+
+      function closeRulesModal() {
+        dom.rulesModal.classList.add("is-hidden");
+      }
+
+      function showResultModal(outcome, turnsPlayed) {
+        state.phase = "GAME_OVER";
+        renderActionButtons();
+
+        dom.resultModalCard.classList.remove("is-victory", "is-defeat", "is-draw");
+
+        if (outcome === "victory") {
+          dom.resultModalCard.classList.add("is-victory");
+          dom.resultKicker.textContent = "결투 승리";
+          dom.resultTitle.textContent = "승리했습니다";
+          dom.resultDesc.textContent = "상대의 체력을 모두 깎아 심리전에서 승리했습니다.";
+          dom.resultIconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
+          playTone(587, 160, "triangle", 0.06);
+          setTimeout(() => playTone(784, 220, "triangle", 0.06), 130);
+        } else if (outcome === "defeat") {
+          dom.resultModalCard.classList.add("is-defeat");
+          dom.resultKicker.textContent = "결투 패배";
+          dom.resultTitle.textContent = "패배했습니다";
+          dom.resultDesc.textContent = "체력이 모두 소진되었습니다. 전술을 가다듬고 다시 도전해 보세요.";
+          dom.resultIconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
+          playTone(260, 180, "sawtooth", 0.04);
+          setTimeout(() => playTone(196, 260, "sawtooth", 0.04), 150);
+        } else {
+          dom.resultModalCard.classList.add("is-draw");
+          dom.resultKicker.textContent = "동시 탈진";
+          dom.resultTitle.textContent = "무승부입니다";
+          dom.resultDesc.textContent = "양측의 체력이 동시에 0이 되어 승부를 가리지 못했습니다.";
+          dom.resultIconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="9" x2="19" y2="9"></line><line x1="5" y1="15" x2="19" y2="15"></line></svg>`;
+          playTone(392, 180, "triangle", 0.05);
+        }
+
+        dom.resultTurns.textContent = `${turnsPlayed}턴`;
+        dom.resultPlayerHp.textContent = `${state.player.hp} / ${MAX_HP}`;
+        dom.resultAiHp.textContent = `${state.ai.hp} / ${MAX_HP}`;
+        dom.resultModal.classList.remove("is-hidden");
+      }
+
+      function startGame() {
+        if (state.turnTimerId) {
+          clearTimeout(state.turnTimerId);
+          state.turnTimerId = null;
+        }
+        clearDuelVfx();
+
+        state.phase = "PLAYING";
+        state.turn = 1;
+        state.isResolving = false;
+        state.player = { hp: MAX_HP, shiftBuff: false, pendingDamage: false };
+        state.ai = { name: "그림자 결투자", hp: MAX_HP, shiftBuff: false, pendingDamage: false };
+        state.playerHistory = [];
+
+        dom.aiHudPanel.classList.remove("is-damaged");
+        dom.playerHudPanel.classList.remove("is-damaged");
+
+        clearLogs();
+        renderHud();
+        renderActionButtons();
+
+        setRevealCard(dom.playerRevealCard, null, "대기 중", "하단에서 행동 선택", false, false);
+        setRevealCard(dom.aiRevealCard, null, "미공개", "플레이어 선택 후 공개", false, false);
+        dom.duelStatusText.textContent = "턴 1 · 행동을 선택하세요";
+
+        dom.startModal.classList.add("is-hidden");
+        dom.resultModal.classList.add("is-hidden");
+        playTone(440, 120, "triangle", 0.05);
+
+        appendLog({
+          tag: "개시",
+          subtitle: "결투 시작",
+          isSystem: true,
+          html: `5가지 기술과 <span class="log-highlight-shift">'변화'</span>의 심리전으로 1:1 결투를 시작합니다.`
+        });
+      }
+
+      function openStartMenu() {
+        if (state.turnTimerId) {
+          clearTimeout(state.turnTimerId);
+          state.turnTimerId = null;
+        }
+        clearDuelVfx();
+        state.phase = "START_MENU";
+        state.isResolving = false;
+        dom.resultModal.classList.add("is-hidden");
+        renderActionButtons();
+        dom.startModal.classList.remove("is-hidden");
+      }
+
+      /**
+       * 데미지 유예 및 확정 피해 정산:
+       * - 대상이 전 턴에서 넘어온 '유예 상태(다음 1턴)'를 가지고 있었다면:
+       *   - 이번 턴에 어떤 형태의 피해든(일반 유효타, 같은 기술 충돌 반감 피해 등 strike.damage > 0) 입으면
+       *     원래 데미지 대신 무조건 3 데미지를 입고 유예 상태 종료
+       *   - 이번 턴에 피해를 입지 않으면(strike.damage === 0) 0 데미지로 턴 종료 시 유예 상태 해제
+       * - 대상이 이번 턴에 '변화' 행동을 선택했고(defenderActionId === "shift") 상대 공격/마법에 맞았다면:
+       *   - 즉시 HP 피해를 받지 않고(0 데미지) 턴 종료 시 다음 1턴간 '유예 상태' 부여
+       */
+      function settleDefenderOutcome(params) {
+        const {
+          defenderLabel,
+          defenderActionId,
+          defenderHadPending,
+          attackerActionId,
+          strike
+        } = params;
+
+        const isOffensiveHit =
+          (attackerActionId === "attack" || attackerActionId === "magic") && strike.damage > 0;
+        const isShiftSelectedTurn = defenderActionId === "shift";
+
+        let immediateDamage = strike.damage;
+        let nextPending = false;
+        let exploded = false;
+        let deferred = false;
+        let clearedPending = false;
+        const settlementNotes = [];
+
+        if (defenderHadPending) {
+          if (strike.damage > 0) {
+            immediateDamage = 3;
+            nextPending = false;
+            exploded = true;
+            settlementNotes.push(
+              `${defenderLabel}: [유예 상태] 중 피격! 통상/반감 구분 없이 3 데미지를 입었습니다!`
+            );
+          } else {
+            immediateDamage = 0;
+            nextPending = false;
+            clearedPending = true;
+            settlementNotes.push(
+              `${defenderLabel}: 피해 없이 턴이 종료되어 [유예 상태]가 해제되었습니다. (0 데미지)`
+            );
+          }
+        } else if (isShiftSelectedTurn && isOffensiveHit) {
+          immediateDamage = 0;
+          nextPending = true;
+          deferred = true;
+          settlementNotes.push(
+            `${defenderLabel}: [변화] 선택 턴 피격! 즉시 피해를 받지 않고 다음 1턴간 [유예 상태]가 됩니다.`
+          );
+        }
+
+        return {
+          hpDamage: immediateDamage,
+          nextPending,
+          exploded,
+          deferred,
+          clearedPending,
+          settlementNotes
+        };
+      }
+
+      /* ======================================================================
+         7-B. 중앙 전투 시각 이펙트(VFX) 엔진 (0.9초 재생 + 자동 정리)
+         ====================================================================== */
+      const VFX_DURATION_MS = 920;
+
+      const VFX_SVGS = {
+        sword: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M52 10L24 38"/><path d="M52 10L48 22L32 38"/><path d="M18 32L32 46"/><path d="M12 52L22 42"/><circle cx="11" cy="53" r="3" fill="currentColor"/></svg>`,
+        shield: `<svg viewBox="0 0 64 72" fill="none"><path d="M32 6L56 16V34C56 50 45 61 32 66C19 61 8 50 8 34V16L32 6Z" fill="rgba(72, 184, 240, 0.22)" stroke="currentColor" stroke-width="3.2"/><path d="M32 14L48 21V34C48 45 40 53 32 57C24 53 16 45 16 34V21L32 14Z" stroke="rgba(186, 234, 255, 0.7)" stroke-width="1.6"/></svg>`,
+        slash: `<svg viewBox="0 0 120 120" fill="none"><path class="vfx-slash-path" d="M18 98C42 74 72 44 104 16" stroke="#ff4d4d" stroke-width="7" stroke-linecap="round"/><path class="vfx-slash-path" d="M24 94C48 70 76 42 100 20" stroke="#ffd2d2" stroke-width="2.6" stroke-linecap="round"/><path class="vfx-slash-path" d="M28 32C50 54 74 76 96 96" stroke="#ff5e5e" stroke-width="4" stroke-linecap="round" opacity="0.85"/></svg>`,
+        magicBurst: `<svg viewBox="0 0 100 100" fill="none"><polygon points="50,4 58,36 90,22 66,48 96,62 62,64 76,94 50,70 24,94 38,64 4,62 34,48 10,22 42,36" fill="rgba(110, 231, 255, 0.34)" stroke="#a78bfa" stroke-width="2.6"/><circle cx="50" cy="50" r="16" fill="rgba(255,255,255,0.65)"/></svg>`,
+        shiftAura: `<svg viewBox="0 0 120 120" fill="none"><circle cx="60" cy="60" r="46" stroke="currentColor" stroke-width="2.6" stroke-dasharray="10 7"/><circle cx="60" cy="60" r="34" stroke="#e2d4ff" stroke-width="1.8" stroke-dasharray="6 5"/><polygon points="60,12 98,84 22,84" stroke="rgba(196, 172, 255, 0.75)" stroke-width="1.8" fill="rgba(156, 122, 242, 0.14)"/></svg>`,
+        crimsonBlast: `<svg viewBox="0 0 140 140" fill="none"><polygon points="70,4 82,42 122,22 96,58 136,74 96,86 118,124 78,100 66,136 58,98 18,118 44,82 6,64 46,54 24,18 60,42" fill="rgba(242, 65, 65, 0.44)" stroke="#ff9f43" stroke-width="3"/><circle cx="70" cy="70" r="24" fill="rgba(255, 224, 180, 0.75)"/></svg>`
+      };
+
+      function clearDuelVfx() {
+        if (state.vfxTimerId) {
+          clearTimeout(state.vfxTimerId);
+          state.vfxTimerId = null;
+        }
+        dom.duelVfxLayer.innerHTML = "";
+        dom.duelArena.classList.remove("is-arena-shake");
+        [dom.playerRevealCard, dom.aiRevealCard].forEach((card) => {
+          card.classList.remove(
+            "is-evade-left",
+            "is-evade-right",
+            "is-slash-hit",
+            "is-explosion-hit",
+            "is-shift-aura-card"
+          );
+        });
+      }
+
+      function getArenaPoint(el, fallbackXPct, fallbackYPct) {
+        const arenaRect = dom.duelArena.getBoundingClientRect();
+        if (!arenaRect.width || !arenaRect.height || !el) {
+          return {
+            x: (arenaRect.width || 480) * (fallbackXPct / 100),
+            y: (arenaRect.height || 260) * (fallbackYPct / 100)
+          };
+        }
+        const rect = el.getBoundingClientRect();
+        return {
+          x: rect.left - arenaRect.left + rect.width / 2,
+          y: rect.top - arenaRect.top + rect.height / 2
+        };
+      }
+
+      function spawnVfxNode(html, x, y, className, styleVars) {
+        const el = document.createElement("div");
+        el.className = `vfx-node ${className || ""}`.trim();
+        el.style.setProperty("--x", `${x}px`);
+        el.style.setProperty("--y", `${y}px`);
+        if (styleVars) {
+          Object.entries(styleVars).forEach(([key, val]) => {
+            el.style.setProperty(key, val);
+          });
+        }
+        el.innerHTML = html;
+        dom.duelVfxLayer.appendChild(el);
+        return el;
+      }
+
+      function spawnSparks(x, y, count, color, glow, delayMs) {
+        for (let i = 0; i < count; i += 1) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+          const dist = 34 + Math.random() * 44;
+          const dx = Math.cos(angle) * dist;
+          const dy = Math.sin(angle) * dist;
+          const deg = (angle * 180) / Math.PI;
+          spawnVfxNode("", x, y, "vfx-spark", {
+            "--dx": `${dx.toFixed(1)}px`,
+            "--dy": `${dy.toFixed(1)}px`,
+            "--rot": `${deg.toFixed(1)}deg`,
+            "--spark-color": color,
+            "--spark-glow": glow,
+            "--spark-delay": `${delayMs}ms`,
+            "--spark-w": `${10 + Math.round(Math.random() * 8)}px`
+          });
+        }
+      }
+
+      function spawnRing(x, y, color, glow, scale, delayMs) {
+        spawnVfxNode("", x, y, "vfx-ring", {
+          "--ring-color": color,
+          "--ring-glow": glow,
+          "--ring-scale": String(scale || 3.6),
+          "--ring-delay": `${delayMs}ms`
+        });
+      }
+
+      function spawnCallout(x, y, text, color, glow, delayMs) {
+        spawnVfxNode(text, x, y, "vfx-callout", {
+          "--callout-color": color,
+          "--callout-glow": glow,
+          "--callout-delay": `${delayMs}ms`
+        });
+      }
+
+      function triggerArenaShake() {
+        dom.duelArena.classList.remove("is-arena-shake");
+        void dom.duelArena.offsetWidth;
+        dom.duelArena.classList.add("is-arena-shake");
+      }
+
+      function playSideAttackOutcomeVfx(opts) {
+        const {
+          attackerSide,
+          attackerActionId,
+          defenderSide,
+          defenderActionId,
+          strike,
+          settlement,
+          attackerPt,
+          defenderPt,
+          centerPt,
+          defenderCard
+        } = opts;
+
+        const fromLeft = attackerSide === "player";
+        const shieldX = fromLeft ? defenderPt.x - 42 : defenderPt.x + 42;
+        const shieldY = defenderPt.y;
+
+        if (attackerActionId === "attack") {
+          if (defenderActionId === "defend") {
+            if (strike.damage === 0) {
+              // 칼이 방패에 막힘
+              spawnVfxNode(VFX_SVGS.shield, shieldX, shieldY, "vfx-shield");
+              spawnVfxNode(
+                VFX_SVGS.sword,
+                shieldX,
+                shieldY,
+                `vfx-sword ${fromLeft ? "is-blocked-left" : "is-blocked-right"}`
+              );
+              spawnRing(shieldX, shieldY, "#63c5ff", "rgba(99, 197, 255, 0.85)", 3.5, 220);
+              spawnRing(shieldX, shieldY, "#b8e8ff", "rgba(184, 232, 255, 0.75)", 2.3, 280);
+              spawnSparks(shieldX, shieldY, 8, "#8be0ff", "rgba(99, 197, 255, 0.95)", 230);
+              spawnCallout(defenderPt.x, defenderPt.y - 58, "방어 성공!", "#7ad4ff", "rgba(99, 197, 255, 0.65)", 180);
+            } else {
+              // 역전/변화로 칼이 방패를 뚫음
+              spawnVfxNode(VFX_SVGS.shield, shieldX, shieldY, "vfx-shield is-bypassed");
+              spawnVfxNode(VFX_SVGS.slash, defenderPt.x, defenderPt.y, "vfx-slash-svg");
+              spawnRing(defenderPt.x, defenderPt.y, "#ff5555", "rgba(255, 85, 85, 0.85)", 3.2, 220);
+              spawnSparks(defenderPt.x, defenderPt.y, 9, "#ff7878", "rgba(255, 85, 85, 0.9)", 200);
+              defenderCard.classList.add("is-slash-hit");
+              triggerArenaShake();
+              spawnCallout(
+                defenderPt.x,
+                defenderPt.y - 58,
+                settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "방어 관통!" : "방어 관통 -2 HP!",
+                "#ff7a7a",
+                "rgba(255, 85, 85, 0.7)",
+                200
+              );
+            }
+            return;
+          }
+
+          if (defenderActionId === "evade") {
+            if (strike.damage === 0) {
+              // 회피 성공 (잔상 + 슬라이드 + MISS / 회피!)
+              defenderCard.classList.add(defenderSide === "player" ? "is-evade-left" : "is-evade-right");
+              const ghostDir = defenderSide === "player" ? 1 : -1;
+              spawnVfxNode("", defenderPt.x, defenderPt.y, "vfx-afterimage", {
+                "--ghost-dx": `${14 * ghostDir}px`,
+                "--ghost-dx2": `${28 * ghostDir}px`
+              });
+              spawnVfxNode("", defenderPt.x, defenderPt.y, "vfx-afterimage", {
+                "--ghost-dx": `${24 * ghostDir}px`,
+                "--ghost-dx2": `${44 * ghostDir}px`
+              });
+              spawnVfxNode(
+                VFX_SVGS.sword,
+                defenderPt.x,
+                defenderPt.y,
+                `vfx-sword ${fromLeft ? "is-whiff-left" : "is-whiff-right"}`
+              );
+              spawnCallout(defenderPt.x, defenderPt.y - 60, "MISS / 회피!", "#f4d38a", "rgba(214, 168, 79, 0.8)", 120);
+            } else {
+              // 회피 실패 / 칼에 맞음 (붉은 참격 선 + 충격파)
+              defenderCard.classList.add("is-slash-hit");
+              spawnVfxNode(VFX_SVGS.slash, defenderPt.x, defenderPt.y, "vfx-slash-svg");
+              spawnRing(defenderPt.x, defenderPt.y, "#ff4d4d", "rgba(255, 77, 77, 0.9)", 3.5, 190);
+              spawnSparks(defenderPt.x, defenderPt.y, 10, "#ff6b6b", "rgba(255, 77, 77, 0.95)", 190);
+              triggerArenaShake();
+              spawnCallout(
+                defenderPt.x,
+                defenderPt.y - 60,
+                settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "회피 실패!" : "회피 실패 -2 HP!",
+                "#ff6b6b",
+                "rgba(255, 77, 77, 0.8)",
+                180
+              );
+            }
+            return;
+          }
+
+          // 공격 vs 변화
+          spawnVfxNode(VFX_SVGS.slash, defenderPt.x, defenderPt.y, "vfx-slash-svg");
+          spawnRing(defenderPt.x, defenderPt.y, "#ff5c5c", "rgba(255, 92, 92, 0.85)", 3.1, 180);
+          spawnSparks(defenderPt.x, defenderPt.y, 8, "#ff9f68", "rgba(255, 120, 80, 0.9)", 180);
+          defenderCard.classList.add("is-slash-hit");
+          triggerArenaShake();
+          spawnCallout(
+            defenderPt.x,
+            defenderPt.y - 58,
+            settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "유예 피격!" : "-2 HP!",
+            settlement.deferred ? "#f4d38a" : "#ff7a7a",
+            settlement.deferred ? "rgba(214, 168, 79, 0.75)" : "rgba(255, 85, 85, 0.7)",
+            180
+          );
+          return;
+        }
+
+        if (attackerActionId === "magic") {
+          if (defenderActionId === "defend") {
+            if (strike.damage > 0) {
+              // 마법이 방패를 무시하고 때림
+              spawnVfxNode(VFX_SVGS.shield, shieldX, shieldY, "vfx-shield is-bypassed");
+              spawnVfxNode("", defenderPt.x, defenderPt.y, `vfx-orb ${fromLeft ? "is-pierce-left" : "is-pierce-right"}`);
+              spawnVfxNode(VFX_SVGS.magicBurst, defenderPt.x, defenderPt.y, "vfx-magic-burst");
+              spawnRing(defenderPt.x, defenderPt.y, "#6ee7ff", "rgba(110, 231, 255, 0.9)", 3.6, 220);
+              spawnRing(defenderPt.x, defenderPt.y, "#a78bfa", "rgba(167, 139, 250, 0.85)", 2.7, 290);
+              spawnSparks(defenderPt.x, defenderPt.y, 10, "#6ee7ff", "rgba(110, 231, 255, 0.95)", 240);
+              defenderCard.classList.add("is-slash-hit");
+              triggerArenaShake();
+              spawnCallout(
+                defenderPt.x,
+                defenderPt.y - 60,
+                settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "방패 관통!" : "방패 무시 -2 HP!",
+                "#7be3ff",
+                "rgba(110, 231, 255, 0.85)",
+                200
+              );
+            } else {
+              // 역전/변화로 방어가 마법을 막음
+              spawnVfxNode(VFX_SVGS.shield, shieldX, shieldY, "vfx-shield");
+              spawnVfxNode("", shieldX, shieldY, `vfx-orb ${fromLeft ? "is-from-left" : "is-from-right"}`);
+              spawnRing(shieldX, shieldY, "#8b5cf6", "rgba(139, 92, 246, 0.85)", 3.1, 220);
+              spawnSparks(shieldX, shieldY, 7, "#b497ff", "rgba(167, 139, 250, 0.9)", 220);
+              spawnCallout(defenderPt.x, defenderPt.y - 58, "마법 차단!", "#7ad4ff", "rgba(99, 197, 255, 0.7)", 180);
+            }
+            return;
+          }
+
+          if (defenderActionId === "evade") {
+            if (strike.damage === 0) {
+              // 회피 성공
+              defenderCard.classList.add(defenderSide === "player" ? "is-evade-left" : "is-evade-right");
+              const ghostDir = defenderSide === "player" ? 1 : -1;
+              spawnVfxNode("", defenderPt.x, defenderPt.y, "vfx-afterimage", {
+                "--ghost-dx": `${14 * ghostDir}px`,
+                "--ghost-dx2": `${28 * ghostDir}px`
+              });
+              spawnVfxNode("", defenderPt.x, defenderPt.y, `vfx-orb ${fromLeft ? "is-pierce-left" : "is-pierce-right"}`);
+              spawnCallout(defenderPt.x, defenderPt.y - 60, "MISS / 회피!", "#f4d38a", "rgba(214, 168, 79, 0.8)", 120);
+            } else {
+              // 변화로 마법이 회피에 적중
+              spawnVfxNode("", defenderPt.x, defenderPt.y, `vfx-orb ${fromLeft ? "is-pierce-left" : "is-pierce-right"}`);
+              spawnVfxNode(VFX_SVGS.magicBurst, defenderPt.x, defenderPt.y, "vfx-magic-burst");
+              spawnRing(defenderPt.x, defenderPt.y, "#a78bfa", "rgba(167, 139, 250, 0.9)", 3.5, 220);
+              spawnSparks(defenderPt.x, defenderPt.y, 10, "#a78bfa", "rgba(167, 139, 250, 0.95)", 230);
+              defenderCard.classList.add("is-slash-hit");
+              triggerArenaShake();
+              spawnCallout(
+                defenderPt.x,
+                defenderPt.y - 60,
+                settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "회피 적중!" : "회피 적중 -2 HP!",
+                "#96c4ff",
+                "rgba(110, 231, 255, 0.8)",
+                200
+              );
+            }
+            return;
+          }
+
+          // 마법 vs 변화
+          spawnVfxNode("", defenderPt.x, defenderPt.y, `vfx-orb ${fromLeft ? "is-pierce-left" : "is-pierce-right"}`);
+          spawnVfxNode(VFX_SVGS.magicBurst, defenderPt.x, defenderPt.y, "vfx-magic-burst");
+          spawnRing(defenderPt.x, defenderPt.y, "#6ee7ff", "rgba(110, 231, 255, 0.85)", 3.2, 200);
+          spawnSparks(defenderPt.x, defenderPt.y, 8, "#6ee7ff", "rgba(110, 231, 255, 0.95)", 220);
+          defenderCard.classList.add("is-slash-hit");
+          triggerArenaShake();
+          spawnCallout(
+            defenderPt.x,
+            defenderPt.y - 58,
+            settlement.deferred ? "유예 부여 (0 피해)!" : settlement.exploded ? "유예 피격!" : "-2 HP!",
+            settlement.deferred ? "#f4d38a" : "#7be3ff",
+            settlement.deferred ? "rgba(214, 168, 79, 0.75)" : "rgba(110, 231, 255, 0.8)",
+            190
+          );
+        }
+      }
+
+      function playTurnVfx(ctx) {
+        clearDuelVfx();
+
+        const playerPt = getArenaPoint(dom.playerRevealCard, 25, 55);
+        const aiPt = getArenaPoint(dom.aiRevealCard, 75, 55);
+        const centerPt = getArenaPoint(dom.duelVsDivider, 50, 55);
+
+        const {
+          playerActionId,
+          aiActionId,
+          playerStrike,
+          aiStrike,
+          playerSettlement,
+          aiSettlement,
+          playerHadPending,
+          aiHadPending
+        } = ctx;
+
+        // 1) 정면 충돌 3종 (칼 vs 칼, 마법 vs 마법, 칼 vs 마법)
+        if (playerActionId === "attack" && aiActionId === "attack") {
+          spawnVfxNode(VFX_SVGS.sword, centerPt.x, centerPt.y, "vfx-sword is-clash-left");
+          spawnVfxNode(VFX_SVGS.sword, centerPt.x, centerPt.y, "vfx-sword is-clash-right");
+          spawnRing(centerPt.x, centerPt.y, "#ffd166", "rgba(255, 209, 102, 0.9)", 3.6, 220);
+          spawnSparks(centerPt.x, centerPt.y, 12, "#ffd166", "rgba(255, 180, 60, 0.95)", 220);
+          dom.playerRevealCard.classList.add("is-slash-hit");
+          dom.aiRevealCard.classList.add("is-slash-hit");
+          triggerArenaShake();
+          spawnCallout(
+            centerPt.x,
+            centerPt.y - 56,
+            playerSettlement.exploded || aiSettlement.exploded ? "검격 격돌!" : "검격 격돌! (각 1 피해)",
+            "#ffd166",
+            "rgba(255, 190, 75, 0.85)",
+            190
+          );
+        } else if (playerActionId === "magic" && aiActionId === "magic") {
+          spawnVfxNode("", centerPt.x, centerPt.y, "vfx-orb is-from-left");
+          spawnVfxNode("", centerPt.x, centerPt.y, "vfx-orb is-from-right");
+          spawnVfxNode(VFX_SVGS.magicBurst, centerPt.x, centerPt.y, "vfx-magic-burst");
+          spawnRing(centerPt.x, centerPt.y, "#6ee7ff", "rgba(110, 231, 255, 0.9)", 3.9, 210);
+          spawnRing(centerPt.x, centerPt.y, "#a78bfa", "rgba(167, 139, 250, 0.85)", 2.8, 280);
+          spawnSparks(centerPt.x, centerPt.y, 7, "#6ee7ff", "rgba(110, 231, 255, 0.95)", 220);
+          spawnSparks(centerPt.x, centerPt.y, 7, "#b388ff", "rgba(167, 139, 250, 0.95)", 240);
+          triggerArenaShake();
+          spawnCallout(
+            centerPt.x,
+            centerPt.y - 58,
+            playerSettlement.exploded || aiSettlement.exploded ? "마력 폭발!" : "마력 폭발! (각 1 피해)",
+            "#9ee8ff",
+            "rgba(110, 231, 255, 0.85)",
+            200
+          );
+        } else if (
+          (playerActionId === "attack" && aiActionId === "magic") ||
+          (playerActionId === "magic" && aiActionId === "attack")
+        ) {
+          const playerIsSword = playerActionId === "attack";
+          spawnVfxNode(
+            VFX_SVGS.sword,
+            centerPt.x,
+            centerPt.y,
+            `vfx-sword ${playerIsSword ? "is-clash-left" : "is-clash-right"}`
+          );
+          spawnVfxNode("", centerPt.x, centerPt.y, `vfx-orb ${playerIsSword ? "is-from-right" : "is-from-left"}`);
+          spawnVfxNode(VFX_SVGS.magicBurst, centerPt.x, centerPt.y, "vfx-magic-burst");
+          spawnRing(centerPt.x, centerPt.y, "#ffd166", "rgba(255, 209, 102, 0.85)", 3.6, 210);
+          spawnRing(centerPt.x, centerPt.y, "#6ee7ff", "rgba(110, 231, 255, 0.85)", 2.9, 270);
+          spawnSparks(centerPt.x, centerPt.y, 7, "#ffd166", "rgba(255, 185, 65, 0.95)", 220);
+          spawnSparks(centerPt.x, centerPt.y, 7, "#6ee7ff", "rgba(110, 231, 255, 0.95)", 230);
+          dom.playerRevealCard.classList.add("is-slash-hit");
+          dom.aiRevealCard.classList.add("is-slash-hit");
+          triggerArenaShake();
+          spawnCallout(centerPt.x, centerPt.y - 58, "검격 × 마법 충돌!", "#e8dcff", "rgba(167, 139, 250, 0.85)", 190);
+        } else {
+          // 2) 비대칭 공격/마법 vs 방어/회피/변화 판정 연출
+          if (playerActionId === "attack" || playerActionId === "magic") {
+            playSideAttackOutcomeVfx({
+              attackerSide: "player",
+              attackerActionId: playerActionId,
+              defenderSide: "ai",
+              defenderActionId: aiActionId,
+              strike: playerStrike,
+              settlement: aiSettlement,
+              attackerPt: playerPt,
+              defenderPt: aiPt,
+              centerPt,
+              defenderCard: dom.aiRevealCard
+            });
+          }
+          if (aiActionId === "attack" || aiActionId === "magic") {
+            playSideAttackOutcomeVfx({
+              attackerSide: "ai",
+              attackerActionId: aiActionId,
+              defenderSide: "player",
+              defenderActionId: playerActionId,
+              strike: aiStrike,
+              settlement: playerSettlement,
+              attackerPt: aiPt,
+              defenderPt: playerPt,
+              centerPt,
+              defenderCard: dom.playerRevealCard
+            });
+          }
+        }
+
+        // 3) '변화' 사용 시 보라색 오라 이펙트
+        if (playerActionId === "shift") {
+          dom.playerRevealCard.classList.add("is-shift-aura-card");
+          spawnVfxNode(VFX_SVGS.shiftAura, playerPt.x, playerPt.y, "vfx-shift-aura");
+          spawnRing(playerPt.x, playerPt.y, "#b794ff", "rgba(156, 122, 242, 0.9)", 3.3, 120);
+          spawnSparks(playerPt.x, playerPt.y, 8, "#c7a8ff", "rgba(156, 122, 242, 0.9)", 140);
+          if (aiActionId !== "attack" && aiActionId !== "magic") {
+            spawnCallout(playerPt.x, playerPt.y - 58, "변화 발동!", "#cbb5ff", "rgba(156, 122, 242, 0.85)", 140);
+          }
+        }
+        if (aiActionId === "shift") {
+          dom.aiRevealCard.classList.add("is-shift-aura-card");
+          spawnVfxNode(VFX_SVGS.shiftAura, aiPt.x, aiPt.y, "vfx-shift-aura");
+          spawnRing(aiPt.x, aiPt.y, "#b794ff", "rgba(156, 122, 242, 0.9)", 3.3, 120);
+          spawnSparks(aiPt.x, aiPt.y, 8, "#c7a8ff", "rgba(156, 122, 242, 0.9)", 140);
+          if (playerActionId !== "attack" && playerActionId !== "magic") {
+            spawnCallout(aiPt.x, aiPt.y - 58, "변화 발동!", "#cbb5ff", "rgba(156, 122, 242, 0.85)", 140);
+          }
+        }
+
+        // 4) 유예 상태 3데미지 확정 / 유예 해제 이펙트
+        if (playerSettlement.exploded) {
+          dom.playerRevealCard.classList.add("is-explosion-hit");
+          spawnVfxNode(VFX_SVGS.crimsonBlast, playerPt.x, playerPt.y, "vfx-crimson-blast");
+          spawnRing(playerPt.x, playerPt.y, "#ff3b3b", "rgba(255, 59, 59, 0.95)", 4.1, 80);
+          spawnRing(playerPt.x, playerPt.y, "#ff9f43", "rgba(255, 159, 67, 0.85)", 3.1, 180);
+          spawnSparks(playerPt.x, playerPt.y, 12, "#ff5c5c", "rgba(255, 65, 65, 0.95)", 100);
+          triggerArenaShake();
+          spawnCallout(playerPt.x, playerPt.y + 44, "유예 피격 -3 HP!", "#ff6b6b", "rgba(255, 59, 59, 0.9)", 80);
+        } else if (playerSettlement.clearedPending) {
+          spawnRing(playerPt.x, playerPt.y, "#38b882", "rgba(56, 184, 130, 0.85)", 3.2, 220);
+          spawnCallout(playerPt.x, playerPt.y + 44, "유예 상태 해제!", "#5ce0a8", "rgba(56, 184, 130, 0.85)", 220);
+        }
+
+        if (aiSettlement.exploded) {
+          dom.aiRevealCard.classList.add("is-explosion-hit");
+          spawnVfxNode(VFX_SVGS.crimsonBlast, aiPt.x, aiPt.y, "vfx-crimson-blast");
+          spawnRing(aiPt.x, aiPt.y, "#ff3b3b", "rgba(255, 59, 59, 0.95)", 4.1, 80);
+          spawnRing(aiPt.x, aiPt.y, "#ff9f43", "rgba(255, 159, 67, 0.85)", 3.1, 180);
+          spawnSparks(aiPt.x, aiPt.y, 12, "#ff5c5c", "rgba(255, 65, 65, 0.95)", 100);
+          triggerArenaShake();
+          spawnCallout(aiPt.x, aiPt.y + 44, "유예 피격 -3 HP!", "#ff6b6b", "rgba(255, 59, 59, 0.9)", 80);
+        } else if (aiSettlement.clearedPending) {
+          spawnRing(aiPt.x, aiPt.y, "#38b882", "rgba(56, 184, 130, 0.85)", 3.2, 220);
+          spawnCallout(aiPt.x, aiPt.y + 44, "유예 상태 해제!", "#5ce0a8", "rgba(56, 184, 130, 0.85)", 220);
+        }
+      }
+
+      /**
+       * 한 턴의 동시 판정, 데미지 유예/폭발 정산, HP 반영 및 전투 로그 기록을 수행합니다.
+       */
+      function resolveTurn(resolvedTurn, playerAction, aiAction, turnSnapshot) {
+        const {
+          playerWasShifted,
+          aiWasShifted,
+          playerHadPending,
+          aiHadPending
+        } = turnSnapshot;
+
+        // 1) 동시 상성 판정 ('변화' 적용 여부만 반영)
+        const playerStrike = resolveStrike({
+          attackerActionId: playerAction.id,
+          attackerHasShift: playerWasShifted,
+          defenderActionId: aiAction.id,
+          defenderHasShift: aiWasShifted
+        });
+
+        const aiStrike = resolveStrike({
+          attackerActionId: aiAction.id,
+          attackerHasShift: aiWasShifted,
+          defenderActionId: playerAction.id,
+          defenderHasShift: playerWasShifted
+        });
+
+        // 2) 유예 데미지 정산 및 이번 턴 피해 확정
+        const aiSettlement = settleDefenderOutcome({
+          defenderLabel: "AI",
+          defenderActionId: aiAction.id,
+          defenderWasShifted: aiWasShifted,
+          defenderHadPending: aiHadPending,
+          attackerActionId: playerAction.id,
+          strike: playerStrike
+        });
+
+        const playerSettlement = settleDefenderOutcome({
+          defenderLabel: "플레이어",
+          defenderActionId: playerAction.id,
+          defenderWasShifted: playerWasShifted,
+          defenderHadPending: playerHadPending,
+          attackerActionId: aiAction.id,
+          strike: aiStrike
+        });
+
+        const prevAiHp = state.ai.hp;
+        const prevPlayerHp = state.player.hp;
+
+        state.ai.hp = Math.max(0, prevAiHp - aiSettlement.hpDamage);
+        state.player.hp = Math.max(0, prevPlayerHp - playerSettlement.hpDamage);
+        state.ai.pendingDamage = aiSettlement.nextPending;
+        state.player.pendingDamage = playerSettlement.nextPending;
+
+        if (aiSettlement.hpDamage > 0) {
+          triggerDamageFlash(dom.aiHudPanel);
+        }
+        if (playerSettlement.hpDamage > 0) {
+          triggerDamageFlash(dom.playerHudPanel);
+        }
+
+        if (aiSettlement.hpDamage > 0 || playerSettlement.hpDamage > 0) {
+          playTone(220, 120, "square", 0.045);
+        } else {
+          playTone(360, 95, "triangle", 0.04);
+        }
+
+        // 3) '변화' 버프 수명 관리:
+        //    기존 '변화' 상태는 이번 턴 종료 시 소멸하며, 이번 턴에 '변화'를 사용한 측만 다음 턴에 '변화' 상태가 됨.
+        state.player.shiftBuff = playerAction.id === "shift";
+        state.ai.shiftBuff = aiAction.id === "shift";
+        renderHud();
+
+        // 4) 전투 로그 생성
+        const playerTag =
+          playerWasShifted && playerAction.id !== "shift" ? `${playerAction.name} (변화)` : playerAction.name;
+        const aiTag = aiWasShifted && aiAction.id !== "shift" ? `${aiAction.name} (변화)` : aiAction.name;
+
+        const detailParts = [];
+        if (playerAction.id === "attack" || playerAction.id === "magic") {
+          if (aiSettlement.deferred) {
+            detailParts.push(
+              `플레이어 → AI: ${playerStrike.reason} — 즉시 피해 0, 다음 1턴 유예 (AI 체력 <span class="log-dmg-text">${state.ai.hp} 유지</span>)`
+            );
+          } else if (aiSettlement.exploded) {
+            detailParts.push(
+              `플레이어 → AI: ${playerStrike.reason} → 유예 상태 중 피격 3 데미지 (AI 체력 <span class="log-dmg-text">${prevAiHp} → ${state.ai.hp}</span>)`
+            );
+          } else {
+            const hpStr =
+              aiSettlement.hpDamage > 0 || prevAiHp !== state.ai.hp
+                ? `AI 체력 <span class="log-dmg-text">${prevAiHp} → ${state.ai.hp}</span>`
+                : `AI 체력 <span class="log-dmg-text">${state.ai.hp}</span>`;
+            detailParts.push(`플레이어 → AI: ${playerStrike.reason} (${hpStr})`);
+          }
+        }
+
+        if (aiAction.id === "attack" || aiAction.id === "magic") {
+          if (playerSettlement.deferred) {
+            detailParts.push(
+              `AI → 플레이어: ${aiStrike.reason} — 즉시 피해 0, 다음 1턴 유예 (내 체력 <span class="log-dmg-text">${state.player.hp} 유지</span>)`
+            );
+          } else if (playerSettlement.exploded) {
+            detailParts.push(
+              `AI → 플레이어: ${aiStrike.reason} → 유예 상태 중 피격 3 데미지 (내 체력 <span class="log-dmg-text">${prevPlayerHp} → ${state.player.hp}</span>)`
+            );
+          } else {
+            const hpStr =
+              playerSettlement.hpDamage > 0 || prevPlayerHp !== state.player.hp
+                ? `내 체력 <span class="log-dmg-text">${prevPlayerHp} → ${state.player.hp}</span>`
+                : `내 체력 <span class="log-dmg-text">${state.player.hp}</span>`;
+            detailParts.push(`AI → 플레이어: ${aiStrike.reason} (${hpStr})`);
+          }
+        }
+
+        const shiftNotes = [];
+        if (state.player.shiftBuff) {
+          shiftNotes.push(`<span class="log-highlight-shift">플레이어 다음 턴 '변화' 활성 (연속 사용 불가)</span>`);
+        } else if (playerWasShifted) {
+          shiftNotes.push(`플레이어 '변화' 종료`);
+        }
+
+        if (state.ai.shiftBuff) {
+          shiftNotes.push(`<span class="log-highlight-shift">AI 다음 턴 '변화' 활성</span>`);
+        } else if (aiWasShifted) {
+          shiftNotes.push(`AI '변화' 종료`);
+        }
+
+        if (detailParts.length === 0) {
+          detailParts.push("양측 모두 피해 없이 대치했습니다.");
+        }
+        if (shiftNotes.length > 0) {
+          detailParts.push(shiftNotes.join(" · "));
+        }
+
+        const combinedSettlementNotes = Array.from(
+          new Set([...playerSettlement.settlementNotes, ...aiSettlement.settlementNotes])
+        );
+        const settlementHtml = combinedSettlementNotes
+          .map((msg) => `<span class="log-settlement-callout">${msg}</span>`)
+          .join("");
+
+        appendLog({
+          tag: `턴 ${resolvedTurn}`,
+          subtitle: "동시 판정",
+          isSystem: false,
+          html: `
+            <div>
+              <span class="log-highlight-player">플레이어 [${playerTag}]</span>
+              vs
+              <span class="log-highlight-ai">AI [${aiTag}]</span>
+            </div>
+            <div class="log-detail-line">${detailParts.join("<br />")}${settlementHtml}</div>
+          `
+        });
+
+        return {
+          playerStrike,
+          aiStrike,
+          playerSettlement,
+          aiSettlement
+        };
+      }
+
+      function handlePlayerAction(actionId) {
+        if (state.phase !== "PLAYING" || state.isResolving) return;
+        if (actionId === "shift" && state.player.shiftBuff) return;
+
+        const playerAction = ACTIONS.find((a) => a.id === actionId);
+        if (!playerAction) return;
+
+        state.isResolving = true;
+        renderActionButtons();
+        playTone(520, 75, "sine", 0.04);
+
+        const turnSnapshot = {
+          playerWasShifted: state.player.shiftBuff,
+          aiWasShifted: state.ai.shiftBuff,
+          playerHadPending: state.player.pendingDamage,
+          aiHadPending: state.ai.pendingDamage
+        };
+
+        // 1) 플레이어 카드 즉시 표시, AI는 짧은 심리전 딜레이 후 공개
+        setRevealCard(dom.playerRevealCard, playerAction, "", "", false, turnSnapshot.playerWasShifted);
+        setRevealCard(dom.aiRevealCard, null, "응수 중", "AI가 행동을 결정하고 있습니다", true, false);
+        dom.duelStatusText.textContent = `턴 ${state.turn} · AI 응수 대기 중`;
+
+        const resolvedTurn = state.turn;
+
+        state.turnTimerId = setTimeout(() => {
+          state.turnTimerId = null;
+
+          // 2) 상황 가중치 기반 심리전 AI 행동 선택 (연속 변화 불가 반영)
+          const aiAction = chooseAiAction(
+            turnSnapshot.playerWasShifted,
+            turnSnapshot.aiWasShifted,
+            turnSnapshot.playerHadPending,
+            turnSnapshot.aiHadPending
+          );
+          setRevealCard(dom.aiRevealCard, aiAction, "", "", false, turnSnapshot.aiWasShifted);
+          state.playerHistory.push(playerAction.id);
+          if (state.playerHistory.length > 6) {
+            state.playerHistory.shift();
+          }
+
+          // 3) 통합 턴 판정 실행
+          const result = resolveTurn(resolvedTurn, playerAction, aiAction, turnSnapshot);
+
+          // 4) 중앙 전투 시각 이펙트 재생 (~0.92초 동안 버튼 잠금 유지)
+          dom.duelStatusText.textContent = `턴 ${resolvedTurn} · 전투 이펙트 재생 중`;
+          playTurnVfx({
+            playerActionId: playerAction.id,
+            aiActionId: aiAction.id,
+            playerStrike: result.playerStrike,
+            aiStrike: result.aiStrike,
+            playerSettlement: result.playerSettlement,
+            aiSettlement: result.aiSettlement,
+            playerHadPending: turnSnapshot.playerHadPending,
+            aiHadPending: turnSnapshot.aiHadPending
+          });
+
+          // 5) 이펙트 재생 완료 후 승패 판정 또는 다음 턴 진행
+          state.vfxTimerId = setTimeout(() => {
+            state.vfxTimerId = null;
+            clearDuelVfx();
+
+            if (state.player.hp <= 0 || state.ai.hp <= 0) {
+              state.isResolving = false;
+              renderHud();
+
+              let outcome = "draw";
+              if (state.ai.hp <= 0 && state.player.hp > 0) {
+                outcome = "victory";
+              } else if (state.player.hp <= 0 && state.ai.hp > 0) {
+                outcome = "defeat";
+              }
+
+              dom.duelStatusText.textContent =
+                outcome === "victory" ? "결투 종료 · 승리" : outcome === "defeat" ? "결투 종료 · 패배" : "결투 종료 · 무승부";
+
+              appendLog({
+                tag: "종료",
+                subtitle: outcome === "victory" ? "플레이어 승리" : outcome === "defeat" ? "플레이어 패배" : "무승부",
+                isSystem: true,
+                html:
+                  outcome === "victory"
+                    ? `<span class="log-highlight-player">${resolvedTurn}턴 만에 승리했습니다!</span>`
+                    : outcome === "defeat"
+                    ? `<span class="log-highlight-ai">${resolvedTurn}턴 만에 패배했습니다.</span>`
+                    : `${resolvedTurn}턴에 양측 체력이 동시에 0이 되어 무승부로 종료되었습니다.`
+              });
+
+              showResultModal(outcome, resolvedTurn);
+              return;
+            }
+
+            state.turn += 1;
+            state.isResolving = false;
+            renderHud();
+            renderActionButtons();
+            dom.duelStatusText.textContent = `턴 ${state.turn} · 다음 행동을 선택하세요`;
+          }, VFX_DURATION_MS);
+        }, 280);
+      }
+
+      /* ======================================================================
+         8. 이벤트 바인딩
+         ====================================================================== */
+      dom.startGameBtn.addEventListener("click", startGame);
+      dom.startRulesBtn.addEventListener("click", openRulesModal);
+      dom.restartBtn.addEventListener("click", startGame);
+      dom.playAgainBtn.addEventListener("click", startGame);
+      dom.resultHomeBtn.addEventListener("click", openStartMenu);
+      dom.rulesBtn.addEventListener("click", openRulesModal);
+      dom.rulesCloseX.addEventListener("click", closeRulesModal);
+      dom.rulesCloseBtn.addEventListener("click", closeRulesModal);
+      dom.rulesModal.addEventListener("click", (event) => {
+        if (event.target === dom.rulesModal) {
+          closeRulesModal();
+        }
+      });
+
+      dom.actionDeck.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-action-id]");
+        if (!btn || btn.disabled) return;
+        handlePlayerAction(btn.dataset.actionId);
+      });
+
+      dom.soundToggleBtn.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        dom.soundToggleBtn.setAttribute("aria-pressed", String(state.soundEnabled));
+        dom.soundToggleLabel.textContent = state.soundEnabled ? "효과음 켜짐" : "효과음 꺼짐";
+        if (state.soundEnabled) {
+          playTone(540, 70, "sine", 0.04);
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (!dom.rulesModal.classList.contains("is-hidden")) {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeRulesModal();
+          }
+          return;
+        }
+
+        if (state.phase === "START_MENU") {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            startGame();
+          }
+          return;
+        }
+
+        if (state.phase === "GAME_OVER") {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            startGame();
+          }
+          return;
+        }
+
+        if (state.phase === "PLAYING" && !state.isResolving) {
+          const matchedAction = ACTIONS.find((a) => a.hotkey === event.key);
+          if (matchedAction) {
+            if (matchedAction.id === "shift" && state.player.shiftBuff) {
+              return;
+            }
+            event.preventDefault();
+            handlePlayerAction(matchedAction.id);
+          }
+        }
+      });
+
+      /* ======================================================================
+         9. 초기 렌더링 실행
+         ====================================================================== */
+      renderHud();
+      renderActionButtons();
+    })();
+  </script>
+</body>
+</html>
